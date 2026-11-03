@@ -1,0 +1,592 @@
+{
+  "image": "night-extraction-sprites.png",
+  "size": [
+    1280,
+    800
+  ],
+  "cellSize": [
+    160,
+    160
+  ],
+  "origin": "top-left",
+  "frames": {
+    "reporter.walk.down.0": {
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down.1": {
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.0": {
+      "rect": [
+        320,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.1": {
+      "rect": [
+        480,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.0": {
+      "rect": [
+        640,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.1": {
+      "rect": [
+        800,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.0": {
+      "rect": [
+        960,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.1": {
+      "rect": [
+        1120,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.down.0": {
+      "rect": [
+        0,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.down.1": {
+      "rect": [
+        160,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.left.0": {
+      "rect": [
+        320,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.left.1": {
+      "rect": [
+        480,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.right.0": {
+      "rect": [
+        640,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.right.1": {
+      "rect": [
+        800,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.up.0": {
+      "rect": [
+        960,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "sight_guard.walk.up.1": {
+      "rect": [
+        1120,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.down.0": {
+      "rect": [
+        0,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.down.1": {
+      "rect": [
+        160,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.left.0": {
+      "rect": [
+        320,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.left.1": {
+      "rect": [
+        480,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.right.0": {
+      "rect": [
+        640,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.right.1": {
+      "rect": [
+        800,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.up.0": {
+      "rect": [
+        960,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "hearing_guard.walk.up.1": {
+      "rect": [
+        1120,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.inspect.right.0": {
+      "rect": [
+        0,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.inspect.right.1": {
+      "rect": [
+        160,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.uv.right.0": {
+      "rect": [
+        320,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.uv.right.1": {
+      "rect": [
+        480,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.noise.right.0": {
+      "rect": [
+        640,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.noise.right.1": {
+      "rect": [
+        800,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.switch.right.0": {
+      "rect": [
+        960,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.switch.right.1": {
+      "rect": [
+        1120,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.key.right.0": {
+      "rect": [
+        0,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.key.right.1": {
+      "rect": [
+        160,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.run.right.0": {
+      "rect": [
+        320,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.run.right.1": {
+      "rect": [
+        480,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    }
+  },
+  "animations": {
+    "reporter.walk.down": {
+      "frames": [
+        "reporter.walk.down.0",
+        "reporter.walk.down.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "reporter.walk.left": {
+      "frames": [
+        "reporter.walk.left.0",
+        "reporter.walk.left.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "reporter.walk.right": {
+      "frames": [
+        "reporter.walk.right.0",
+        "reporter.walk.right.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "reporter.walk.up": {
+      "frames": [
+        "reporter.walk.up.0",
+        "reporter.walk.up.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "sight_guard.walk.down": {
+      "frames": [
+        "sight_guard.walk.down.0",
+        "sight_guard.walk.down.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "sight_guard.walk.left": {
+      "frames": [
+        "sight_guard.walk.left.0",
+        "sight_guard.walk.left.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "sight_guard.walk.right": {
+      "frames": [
+        "sight_guard.walk.right.0",
+        "sight_guard.walk.right.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "sight_guard.walk.up": {
+      "frames": [
+        "sight_guard.walk.up.0",
+        "sight_guard.walk.up.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "hearing_guard.walk.down": {
+      "frames": [
+        "hearing_guard.walk.down.0",
+        "hearing_guard.walk.down.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "hearing_guard.walk.left": {
+      "frames": [
+        "hearing_guard.walk.left.0",
+        "hearing_guard.walk.left.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "hearing_guard.walk.right": {
+      "frames": [
+        "hearing_guard.walk.right.0",
+        "hearing_guard.walk.right.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "hearing_guard.walk.up": {
+      "frames": [
+        "hearing_guard.walk.up.0",
+        "hearing_guard.walk.up.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "reporter.inspect.right": {
+      "frames": [
+        "reporter.inspect.right.0",
+        "reporter.inspect.right.1"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "reporter.uv.right": {
+      "frames": [
+        "reporter.uv.right.0",
+        "reporter.uv.right.1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "reporter.noise.right": {
+      "frames": [
+        "reporter.noise.right.0",
+        "reporter.noise.right.1"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "reporter.switch.right": {
+      "frames": [
+        "reporter.switch.right.0",
+        "reporter.switch.right.1"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "reporter.key.right": {
+      "frames": [
+        "reporter.key.right.0",
+        "reporter.key.right.1"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "reporter.run.right": {
+      "frames": [
+        "reporter.run.right.0",
+        "reporter.run.right.1"
+      ],
+      "fps": 6,
+      "loop": true
+    }
+  }
+}
