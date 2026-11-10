@@ -31,7 +31,7 @@ class Replay:
         self.context = p.clear_canvas.__globals__
         if not self.context["renderer"]:
             self.context["renderer"] = p.SDL_CreateRenderer(self.context["window"], -1, p.SDL_RENDERER_SOFTWARE)
-        self.game = Game()
+        self.game = Game(seed=7)
         self.nav = Navigator(self.game.room)
         self.elapsed = self.next_frame = 0.0
         self.steps = self.frames = 0
@@ -127,6 +127,10 @@ class Replay:
         self.press(p.SDLK_e); self.hold(2); self.snap("06-bonus"); self.press(p.SDLK_ESCAPE)
         self.investigate((1240, 569)); self.hold(2); self.snap("07-uv"); self.press(p.SDLK_ESCAPE)
         assert self.game.progress.uv_owned
+        # Leave on the opposite side from the guard approaching the noisy cupboard.
+        self.walk_to((1450, 569))
+        self.walk_to((1450, 380))
+        self.walk_to((200, 380))
         self.investigate((170, 726))
         assert self.game.reporter.hidden and not self.game.guard.known_locker
         self.snap("08-hidden")
@@ -136,23 +140,43 @@ class Replay:
         self.press(p.SDLK_j); self.snap("10-notebook-in-locker"); self.press(p.SDLK_j)
         self.until(lambda: guard.y < 410 and guard.x > 1080 and guard.direction == "right")
         self.press(p.SDLK_e)
-        self.investigate((970, 409)); self.snap("11-censored")
+        self.investigate((970, 409)); self.snap("11-informer-note")
         self.press(p.SDLK_1); self.press(p.SDLK_r); self.hold(1.5); self.snap("12-uv-revealed")
         assert self.game.progress.uv_clue_read
         self.press(p.SDLK_ESCAPE)
+        self.press(p.SDLK_r)
         self.investigate((1240, 254)); self.snap("13-books")
-        self.press(p.SDLK_1); self.press(p.SDLK_e)
+        for source in range(4):
+            self.press(p.SDLK_1 + source); self.press(p.SDLK_e)
+            self.hold(1.5)
+            self.snap(f"14-source-{source}")
+        self.press(p.SDLK_r)
+        self.hold(1.5); self.snap("15-bank-uv")
+        self.press(p.SDLK_SPACE)
+        bad = next(i for i, r in enumerate(self.game.case.records)
+                   if r.actual != (r.changed if r.approved_at is not None and r.approved_at <= r.paid_at else r.registered))
+        correct_reason = next(i for i, reason in enumerate(self.game.case.reasons) if reason[0] == "approval")
+        self.press(p.SDLK_1 + ((bad + 1) % 3))
+        while self.game.selected_reason != correct_reason:
+            self.press(p.SDLK_d)
+        self.press(p.SDLK_e)
         assert not self.game.progress.north_code_found
-        self.hold(1); self.snap("14-wrong-book")
-        self.press(p.SDLK_j); self.hold(1); self.snap("15-compare-notes"); self.press(p.SDLK_j)
-        self.press(p.SDLK_4); self.press(p.SDLK_e); self.hold(2); self.snap("16-north-pass")
+        self.hold(1); self.snap("16-wrong-claim")
+        self.press(p.SDLK_j); self.hold(1); self.snap("17-compare-notes"); self.press(p.SDLK_j)
+        self.press(p.SDLK_1 + bad)
+        self.press(p.SDLK_d); self.press(p.SDLK_e)
+        assert not self.game.progress.north_code_found
+        while self.game.selected_reason != correct_reason:
+            self.press(p.SDLK_d)
+        self.snap("18-supported-claim")
+        self.press(p.SDLK_e); self.hold(2); self.snap("19-north-pass")
         assert self.game.progress.north_code_found
         self.press(p.SDLK_ESCAPE)
-        self.investigate((835, 770)); self.hold(1.2); self.snap("17-stage-clear")
+        self.investigate((835, 770)); self.hold(1.2); self.snap("20-stage-clear")
         assert self.game.stage_complete and self.game.progress.bonus_record
         report = {"completed": True, "simulated_seconds": round(self.elapsed, 2), "updates": self.steps,
                   "rendered_frames": self.frames, "notes": len(self.game.journal),
-                  "desktop_input_used": False, "events": self.events}
+                  "desktop_input_used": False, "case_seed": self.game.case.seed, "events": self.events}
         (self.output / "playthrough.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         return report
 

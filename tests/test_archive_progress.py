@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pico2d
 
 from game import Game
-from archive_story import CORRECT_BOOK
+from ledger_case import SOURCE_NAMES
 
 
 class ArchiveProgressTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class ArchiveProgressTests(unittest.TestCase):
         self.addCleanup(font.stop)
         image.start().return_value.configure_mock(w=345, h=144)
         font.start()
-        self.game = Game()
+        self.game = Game(seed=7)
 
     def interact(self, x, y):
         self.game.reporter.x, self.game.reporter.y = x, y
@@ -37,7 +37,7 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertIn("map-note", self.game.journal.entries)
         self.close()
         self.interact(835, 409)
-        self.assertEqual(self.game.reading_kind, "censored")
+        self.assertEqual(self.game.reading_kind, "uv-note")
         self.game.handle_key(pico2d.SDLK_r)
         self.assertTrue(self.game.progress.uv_clue_read)
         self.assertIn("uv-clue", self.game.journal.entries)
@@ -48,26 +48,71 @@ class ArchiveProgressTests(unittest.TestCase):
         self.interact(835, 409)
         self.assertEqual(self.game.reading_kind, "uv-revealed")
 
-    def test_books_require_both_evidence_sources_and_correct_choice(self):
+    def test_books_are_readable_before_hint_and_claim_needs_real_evidence(self):
         self.interact(1240, 254)
         self.assertTrue(self.game.puzzle_open)
-        self.game.selected_book = CORRECT_BOOK
-        self.game.handle_key(pico2d.SDLK_e)
-        self.assertFalse(self.game.progress.north_code_found)
-        self.game.progress.catalogue_read = True
-        self.game.room.map_clue_found = True
-        self.game.handle_key(pico2d.SDLK_e)
-        self.assertFalse(self.game.progress.north_code_found)
-        self.game.progress.uv_clue_read = True
-        for wrong in range(CORRECT_BOOK):
-            self.game.selected_book = wrong
+        for index in range(4):
+            self.game.handle_key(pico2d.SDLK_1 + index)
             self.game.handle_key(pico2d.SDLK_e)
-            self.assertFalse(self.game.progress.north_code_found)
-        self.game.selected_book = CORRECT_BOOK
+            self.assertEqual(self.game.book_view, "document")
+            self.assertIn(index, self.game.sources_seen)
+            self.assertIn(f"source-{index}", self.game.journal.entries)
+        self.game.selected_transfer = self.game.case.anomalies()[0]
+        self.game.selected_reason = next(i for i, r in enumerate(self.game.case.reasons) if r[0] == "approval")
+        self.game.handle_key(pico2d.SDLK_SPACE)
+        self.game.handle_key(pico2d.SDLK_e)
+        self.assertFalse(self.game.progress.north_code_found)
+        self.game.progress.uv_owned = True
+        self.game.handle_key(pico2d.SDLK_SPACE)
+        self.game.handle_key(pico2d.SDLK_4)
+        self.game.handle_key(pico2d.SDLK_r)
+        self.assertTrue(self.game.bank_uv_recorded)
+        self.game.handle_key(pico2d.SDLK_SPACE)
         self.game.handle_key(pico2d.SDLK_e)
         self.assertTrue(self.game.progress.north_code_found)
         self.assertFalse(self.game.puzzle_open)
+        self.assertIn("deduction", self.game.journal.entries)
         self.assertIn("north-pass", self.game.journal.entries)
+
+    def test_correct_transaction_with_wrong_explanation_is_not_accepted(self):
+        self.game.sources_seen = {0, 1, 2, 3}
+        self.game.bank_uv_recorded = True
+        self.game.selected_transfer = self.game.case.anomalies()[0]
+        self.game.selected_reason = next(i for i, r in enumerate(self.game.case.reasons) if r[0] != "approval")
+        self.game.submit_deduction()
+        self.assertFalse(self.game.progress.north_code_found)
+        self.assertNotIn("deduction", self.game.journal.entries)
+
+    def test_uv_noise_changes_guard_goal_without_teleporting_him(self):
+        guard = self.game.guard
+        self.assertTrue(guard.active)
+        before = guard.x, guard.y
+        self.interact(1240, 569)
+        self.assertEqual((guard.x, guard.y), before)
+        self.assertEqual(guard.state, "search")
+        self.assertEqual(guard.last_seen, (1240, 569))
+
+    def test_intro_patrol_leaves_time_to_read_first_note(self):
+        self.interact(835, 409)
+        for _ in range(1200):
+            self.game.update(0.05, 0, 0)
+        self.assertFalse(self.game.caught)
+        self.assertIsNotNone(self.game.reading)
+        self.assertFalse(self.game.guard.full_duty)
+        self.assertGreater(self.game.guard.y, 650)
+
+    def test_retry_keeps_case_and_selected_paper_trail(self):
+        seed = self.game.case.seed
+        self.game.progress.uv_owned = True
+        self.game.puzzle_open = True
+        self.game.selected_book = 3
+        self.game.open_book()
+        self.game.observe_bank()
+        self.game.retry()
+        self.assertEqual(self.game.case.seed, seed)
+        self.assertEqual(self.game.selected_book, 3)
+        self.assertTrue(self.game.bank_uv_recorded)
+        self.assertIn("source-3", self.game.journal.entries)
 
     def test_door_needs_pass_and_bonus_is_optional(self):
         self.interact(835, 770)

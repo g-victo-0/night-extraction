@@ -19,13 +19,15 @@ class SightGuard:
         self.image = pico2d.load_image(str(assets / "night-extraction-sprites.png"))
         self.atlas = json.loads((assets / "night-extraction-sprites.json").read_text(encoding="utf-8"))
         self.navigator = Navigator(room)
-        self.route = [(200, 700), (200, 380), (1480, 380), (1480, 700)]
-        self.active = False
+        self.full_route = [(200, 700), (200, 380), (1480, 380), (1480, 700)]
+        self.route = [(640, 700), (1040, 700)]
+        self.active = True
+        self.full_duty = False
         self.reset()
 
     def reset(self):
         self.x, self.y = map(float, self.route[0])
-        self.direction = "down"
+        self.direction = "down" if self.full_duty else "right"
         self.state, self.route_index = "patrol", 1
         self.suspicion = self.lost_time = self.search_time = 0.0
         self.path, self.path_goal = [], None
@@ -38,7 +40,19 @@ class SightGuard:
 
     def activate(self):
         self.active = True
+        self.full_duty = True
+        self.route = list(self.full_route)
         self.reset()
+
+    def respond_to_noise(self, position):
+        # Keep the guard at his current location instead of spawning/resetting him.
+        self.full_duty = True
+        self.route = list(self.full_route)
+        if self.state != "chase":
+            self.state, self.last_seen = "search", position
+            self.search_time = 0.0
+            self.delay = 1.0
+            self.path = []
 
     def can_see(self, player, room):
         if player.hidden:

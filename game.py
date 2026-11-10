@@ -1,7 +1,8 @@
 import pico2d
 
 from archive_story import (ArchiveProgress, Journal, MAP_NOTE, CATALOGUE, UV_CLUE,
-                           NORTH_PASS, BONUS_RECORD, BOOKS, CORRECT_BOOK)
+                           NORTH_PASS)
+from ledger_case import LedgerCase, SOURCE_NAMES
 from effects import uv_beam
 from guard import SightGuard
 from player import Reporter
@@ -10,18 +11,24 @@ from ui import Interface, frame, panel
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, seed=None):
         self.room = Archive()
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
         self.progress = ArchiveProgress()
+        self.case = LedgerCase(seed)
+        self.sources_seen = set()
+        self.bank_uv_recorded = False
+        self.book_view = "shelf"
+        self.selected_transfer = self.selected_reason = 0
+        self.noise_time = 0.0
         self.journal = Journal()
         self.ui = Interface()
         self.reading = None
         self.reading_kind = None
         self.map_open = self.journal_open = self.bag_open = self.puzzle_open = False
         self.journal_index = self.selected_book = self.selected_slot = 0
-        self.puzzle_message = "정리표와 검열 문서의 단서를 함께 살펴보자."
+        self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
         self.uv_on = False
         self.caught = self.stage_complete = False
         self.complete_time = 0.0
@@ -53,21 +60,27 @@ class Game:
 
     def reveal_uv(self):
         self.progress.uv_clue_read = True
-        self.record("uv-clue", "복원된 관리 문서", UV_CLUE)
-        self.read("복원된 관리 문서", *UV_CLUE, kind="uv-revealed")
+        self.record("uv-clue", "제보자의 UV 메모", UV_CLUE)
+        self.read("제보자의 UV 메모", *UV_CLUE, kind="uv-revealed")
 
     def use_item(self):
         if self.reporter.hidden:
             self.notify("사물함 안에서는 도구를 사용할 수 없다.")
             return
         if self.selected_slot != 0 or not self.progress.uv_owned:
-            self.notify("UV 키트를 얻고 1번 칸을 선택하자.")
+            self.notify("Tab 가방에서 1번 UV를 선택하자." if self.progress.uv_owned
+                        else "북동쪽 책장에서 UV 키트를 먼저 찾자.")
+            if self.puzzle_open:
+                self.puzzle_message = self.toast
             return
         self.uv_on = not self.uv_on
-        if self.uv_on and self.reading_kind in ("censored", "uv-revealed"):
+        if self.uv_on and self.reading_kind in ("uv-note", "uv-revealed"):
             self.reveal_uv()
+        elif self.puzzle_open and self.book_view == "document" and self.selected_book == 3:
+            if self.uv_on:
+                self.observe_bank()
         elif not self.reading:
-            self.notify("UV 켜짐 · 검열된 관리 문서를 비춰 보자." if self.uv_on else "UV 꺼짐")
+            self.notify("UV 켜짐 · 메모와 은행 사본의 여백을 비춰 보자." if self.uv_on else "UV 꺼짐")
 
     def hide_in_locker(self):
         position = (self.reporter.x, self.reporter.y)
@@ -98,18 +111,18 @@ class Game:
             already_read = self.room.map_clue_found
             self.room.read_note(self.reporter)
             if not already_read:
-                self.record("map-note", "서고에 남겨진 쪽지", MAP_NOTE)
-                self.read("누군가 남긴 쪽지", *MAP_NOTE)
+                self.record("map-note", "회계 담당자의 지도 쪽지", MAP_NOTE)
+                self.read("제보자의 쪽지", *MAP_NOTE)
             elif self.progress.uv_owned:
                 if self.uv_on or self.progress.uv_clue_read:
                     self.reveal_uv()
                 else:
-                    self.read("검열된 관리 문서", "북문 개방표의 위치가 적혀 있던 문서다.",
-                              "중요한 문장은 검은 잉크 아래에 가려져 있다.",
-                              "UV를 비추면 지워진 흔적을 읽을 수 있을까?", kind="censored")
+                    self.read("제보자의 보안 메모", "회계 담당자가 기자에게 남긴 쪽지다.",
+                              "중요한 내용은 UV 잉크로 적어 일반 조명에서 보이지 않는다.",
+                              "UV를 비추면 형광 글씨를 읽을 수 있다.", kind="uv-note")
             else:
-                self.record("map-note", "서고에 남겨진 쪽지", MAP_NOTE)
-                self.read("누군가 남긴 쪽지", *MAP_NOTE)
+                self.record("map-note", "회계 담당자의 지도 쪽지", MAP_NOTE)
+                self.read("제보자의 쪽지", *MAP_NOTE)
         elif self.room.take_map(self.reporter):
             self.room.searched_shelves.add(item.name)
             self.record("map", "서고 지도 발견", ("남문 왼편 책장에서 서고 지도를 찾았다.",
@@ -121,30 +134,31 @@ class Game:
             if not self.progress.uv_owned:
                 self.progress.uv_owned = True
                 self.selected_slot = 0
-                self.guard.activate()
+                self.guard.respond_to_noise((1240, 569))
+                self.noise_time = 1.5
                 self.record("uv", "UV 키트 사용법", ("북동쪽 책장의 보관함에서 UV를 챙겼다.",
                             "1번 장착 칸에 넣었다. R로 켜고 끌 수 있다.",
-                            "열람대의 검열 문서에 UV를 비춰 보자.",
-                            "발소리가 들린다. 책장으로 시야를 끊거나 사물함에 숨자."))
+                            "열람대의 제보 메모에 UV를 비춰 보자.",
+                            "보관함 소리를 들은 경비가 접근한다. 책장으로 시야를 끊자."))
                 self.read("UV 키트 획득", "희미한 자줏빛이 나는 조사 도구다.",
                           "1번 장착 칸에 넣었다. R로 켜고 끈다.",
-                          "열람대의 검열 문서에 비춰 보자.",
-                          "서쪽에서 발소리가 들린다. 경비 순찰이 시작됐다.", kind="uv-item")
+                          "열람대의 제보 메모에 비춰 보자.",
+                          "걸쇠가 소리를 냈다. 경비가 보관함을 확인하러 온다.", kind="uv-item")
             else:
                 self.read("비어 있는 보관함", "UV 키트는 이미 가방에 챙겼다.", "Tab 가방 · 1번 선택 · R 사용")
         elif item.name == "northwest-books":
             if self.progress.catalogue_read and not self.progress.bonus_record:
                 self.progress.bonus_record = True
-                self.record("bonus", "보조 기록 1 · 송금 사본", BONUS_RECORD)
-                self.read("기부금 송금 사본", *BONUS_RECORD, "보조 기록 1 / 3 확보")
+                self.record("bonus", "보조 기록 1 · 실소유자 사본", self.case.ownership_note())
+                self.read("수취 계좌의 실소유자", *self.case.ownership_note(), "보조 기록 1 / 3 확보")
             else:
                 self.progress.catalogue_read = True
-                self.record("catalogue", "장부 분류·검인 정리표", CATALOGUE)
-                self.read("장부 정리표", *CATALOGUE, "정리표 뒤쪽에 얇은 송금 사본이 덧대어져 있다.")
+                self.record("catalogue", "서류 보관 안내", CATALOGUE)
+                self.read("서류 보관 안내", *CATALOGUE, "정리표 뒤쪽에 계좌 실소유자 사본이 덧대어져 있다.")
         elif item.name == "southeast-books":
             self.puzzle_open = True
             self.reporter.stop()
-            self.puzzle_message = "정리표와 검열 문서의 단서를 함께 살펴보자."
+            self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
         else:
             self.room.searched_shelves.add(item.name)
             if self.room.map_collected:
@@ -155,17 +169,72 @@ class Game:
                 result = "이 많은 책을 무작정 뒤질 수는 없겠다."
             self.read("책장 조사", "오래된 장부와 먼지 쌓인 책이 빼곡하다.", result)
 
-    def choose_book(self):
-        if not self.progress.catalogue_read or not self.progress.uv_clue_read:
-            self.puzzle_message = "분류표와 검열된 관리 문서를 먼저 조사하자."
-        elif self.selected_book != CORRECT_BOOK:
-            self.puzzle_message = "단서의 조건과 맞지 않는다. 수첩을 다시 보자."
-        else:
-            self.progress.north_code_found = True
-            self.room.searched_shelves.add("southeast-books")
-            self.record("north-pass", "북문 개방표 · 0719", NORTH_PASS)
+    def observe_bank(self):
+        self.bank_uv_recorded = True
+        self.record("source-3", "은행 사본 · UV 판독", self.case.source_note(3, True))
+        self.puzzle_message = "여백의 실제 수취계좌를 수첩에 기록했다."
+
+    def open_book(self):
+        self.book_view = "document"
+        self.sources_seen.add(self.selected_book)
+        self.record(f"source-{self.selected_book}", SOURCE_NAMES[self.selected_book],
+                    self.case.source_note(self.selected_book, self.bank_uv_recorded))
+        self.puzzle_message = "자료는 전표 번호와 업체 이름으로 연결된다."
+        if self.selected_book == 3 and self.uv_on:
+            self.observe_bank()
+
+    def submit_deduction(self):
+        if len(self.sources_seen) < 4 or not self.bank_uv_recorded:
+            self.puzzle_message = "자료 네 철과 은행 사본의 UV 여백을 증빙으로 남기자."
+            return
+        if not self.case.adjudicate(self.selected_transfer, self.selected_reason):
+            self.puzzle_message = "이 거래의 문제를 설명할 근거가 맞지 않는다. 자료를 다시 대조하자."
+            return
+        self.progress.north_code_found = True
+        self.room.searched_shelves.add("southeast-books")
+        self.record("deduction", "취재 판단 · 미승인 계좌 송금", self.case.conclusion(self.selected_transfer))
+        self.record("north-pass", "제보자의 북문 개방표 · 0719", NORTH_PASS)
+        self.puzzle_open = False
+        self.read("제보자의 봉투", *NORTH_PASS, kind="permit")
+
+    def handle_puzzle_key(self, key):
+        previous = (self.selected_transfer, self.selected_reason)
+        if key == pico2d.SDLK_ESCAPE:
             self.puzzle_open = False
-            self.read("북문 개방표 발견", *NORTH_PASS)
+        elif key == pico2d.SDLK_SPACE:
+            self.book_view = "document" if self.book_view == "deduction" else "deduction"
+            if self.book_view == "document":
+                self.open_book()
+        elif self.book_view == "deduction":
+            if key in (pico2d.SDLK_UP, pico2d.SDLK_w):
+                self.selected_transfer = (self.selected_transfer - 1) % 3
+            elif key in (pico2d.SDLK_DOWN, pico2d.SDLK_s):
+                self.selected_transfer = (self.selected_transfer + 1) % 3
+            elif key in (pico2d.SDLK_LEFT, pico2d.SDLK_a):
+                self.selected_reason = (self.selected_reason - 1) % len(self.case.reasons)
+            elif key in (pico2d.SDLK_RIGHT, pico2d.SDLK_d):
+                self.selected_reason = (self.selected_reason + 1) % len(self.case.reasons)
+            elif pico2d.SDLK_1 <= key <= pico2d.SDLK_3:
+                self.selected_transfer = key - pico2d.SDLK_1
+            elif key == pico2d.SDLK_e:
+                self.submit_deduction()
+        else:
+            if key in (pico2d.SDLK_LEFT, pico2d.SDLK_a):
+                self.selected_book = (self.selected_book - 1) % 4
+                if self.book_view == "document": self.open_book()
+            elif key in (pico2d.SDLK_RIGHT, pico2d.SDLK_d):
+                self.selected_book = (self.selected_book + 1) % 4
+                if self.book_view == "document": self.open_book()
+            elif pico2d.SDLK_1 <= key <= pico2d.SDLK_4:
+                self.selected_book = key - pico2d.SDLK_1
+                if self.book_view == "document": self.open_book()
+            elif key == pico2d.SDLK_e:
+                self.open_book()
+            elif key == pico2d.SDLK_r and self.book_view == "document" and self.selected_book == 3:
+                self.use_item()
+        if previous != (self.selected_transfer, self.selected_reason):
+            self.puzzle_message = "선택한 전표와 근거를 E로 제출한다."
+        return True
 
     def close_panels(self):
         self.reading = self.reading_kind = None
@@ -222,21 +291,11 @@ class Game:
                 self.reading = self.reading_kind = None
             elif key in (pico2d.SDLK_1, pico2d.SDLK_2):
                 self.selected_slot = key - pico2d.SDLK_1
-            elif key == pico2d.SDLK_r and self.reading_kind in ("censored", "uv-revealed"):
+            elif key == pico2d.SDLK_r and self.reading_kind in ("uv-note", "uv-revealed"):
                 self.use_item()
             return True
         if self.puzzle_open:
-            if key == pico2d.SDLK_ESCAPE:
-                self.puzzle_open = False
-            elif key in (pico2d.SDLK_LEFT, pico2d.SDLK_a):
-                self.selected_book = (self.selected_book - 1) % len(BOOKS)
-            elif key in (pico2d.SDLK_RIGHT, pico2d.SDLK_d):
-                self.selected_book = (self.selected_book + 1) % len(BOOKS)
-            elif pico2d.SDLK_1 <= key <= pico2d.SDLK_4:
-                self.selected_book = key - pico2d.SDLK_1
-            elif key == pico2d.SDLK_e:
-                self.choose_book()
-            return True
+            return self.handle_puzzle_key(key)
         if key == pico2d.SDLK_ESCAPE:
             if self.map_open:
                 self.map_open = False
@@ -265,11 +324,11 @@ class Game:
         if self.progress.north_code_found:
             return "북문에서 개방표 제시"
         if self.progress.catalogue_read and self.progress.uv_clue_read:
-            return "남동쪽 결산 장부 대조"
+            return "남동쪽 자료철에서 송금 대조"
         if self.progress.uv_clue_read:
-            return "북서쪽 장부 정리표 조사"
+            return "서류와 은행 실계좌 대조"
         if self.progress.uv_owned:
-            return "열람대 검열 문서에 UV 사용"
+            return "열람대 제보 메모에 UV 사용"
         if self.room.map_collected:
             return "북동쪽 책장에서 UV 찾기"
         if self.room.map_clue_found:
@@ -278,6 +337,7 @@ class Game:
 
     def update(self, dt, horizontal, vertical):
         self.toast_time = max(0, self.toast_time - dt)
+        self.noise_time = max(0, self.noise_time - dt)
         if self.stage_complete:
             self.complete_time += dt
             self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
@@ -316,7 +376,7 @@ class Game:
 
     def interaction_text(self, item):
         names = {"reading-table": "중앙 열람대", "wall-locker": "벽면 사물함", "north-door": "복원실 북문",
-                 "northwest-books": "장부 정리표", "northeast-books": "UV 보관함", "southeast-books": "결산 장부", "southwest-books": "서고 책장"}
+                 "northwest-books": "장부 정리표", "northeast-books": "UV 보관함", "southeast-books": "송금 자료철", "southwest-books": "서고 책장"}
         if item.name == "wall-locker":
             return names[item.name], "숨기"
         if item.name == "north-door":
@@ -324,9 +384,9 @@ class Game:
         if item.name == "northwest-books" and self.progress.catalogue_read and not self.progress.bonus_record:
             return "정리표 뒤쪽", "덧댄 서류 조사"
         if item.name == "reading-table":
-            return names[item.name], "검열 문서 보기" if self.progress.uv_owned and self.room.map_clue_found else "글 자세히 보기"
+            return names[item.name], "제보 메모 보기" if self.progress.uv_owned and self.room.map_clue_found else "글 자세히 보기"
         if item.name == "southeast-books":
-            return names[item.name], "장부 대조하기"
+            return names[item.name], "자료 대조하기"
         title = names[item.name]
         if item.name == self.room.map_shelf and self.room.map_collected:
             title = "책장 · 지도 발견"
@@ -339,6 +399,8 @@ class Game:
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
         self.ui.guard_status(self.guard)
+        if self.noise_time > 0:
+            self.ui.noise_ripple(1240, 569, self.noise_time)
         if self.reading is not None and self.toast_time > 0:
             self.ui.toast(self.toast)
         if self.stage_complete:
@@ -362,8 +424,9 @@ class Game:
             self.ui.document(title, lines, self.reporter.x, kind=self.reading_kind)
             return
         if self.puzzle_open:
-            self.ui.book_puzzle(self.selected_book, self.puzzle_message, self.reporter.x,
-                                self.progress.catalogue_read, self.progress.uv_clue_read)
+            self.ui.book_puzzle(self.case, self.book_view, self.selected_book, self.selected_transfer,
+                                self.selected_reason, self.puzzle_message, self.reporter.x,
+                                self.sources_seen, self.bank_uv_recorded, self.uv_on)
             return
         self.ui.room_heading(self.room.map_collected)
         self.ui.objective(self.objective())
