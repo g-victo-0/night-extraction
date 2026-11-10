@@ -16,8 +16,8 @@ class SightGuard:
 
     def __init__(self, room):
         assets = Path(__file__).parent / "assets/sprites"
-        self.image = pico2d.load_image(str(assets / "night-extraction-sprites.png"))
-        self.atlas = json.loads((assets / "night-extraction-sprites.json").read_text(encoding="utf-8"))
+        self.image = pico2d.load_image(str(assets / "sight-guard-motion.png"))
+        self.atlas = json.loads((assets / "sight-guard-motion.json").read_text(encoding="utf-8"))
         self.navigator = Navigator(room)
         self.full_route = [(200, 700), (200, 380), (1480, 380), (1480, 700)]
         self.route = [(640, 700), (1040, 700)]
@@ -33,6 +33,8 @@ class SightGuard:
         self.path, self.path_goal = [], None
         self.repath = 0.0
         self.distance = 0.0
+        self.gait_origin = 0.0
+        self.still_time = 0.0
         self.moving = False
         self.delay = 1.5
         self.known_locker = False
@@ -53,6 +55,7 @@ class SightGuard:
             self.search_time = 0.0
             self.delay = 1.0
             self.path = []
+            self.moving = False
 
     def can_see(self, player, room):
         if player.hidden:
@@ -89,7 +92,7 @@ class SightGuard:
             if length < 1:
                 self.path.pop(0)
                 continue
-            self.direction = ("right" if dx > 0 else "left") if abs(dx) > abs(dy) else ("up" if dy > 0 else "down")
+            self.face_motion(dx, dy)
             step = min(length, budget, 6)
             nx, ny = self.x + dx / length * step, self.y + dy / length * step
             if self.navigator.room.blocks(nx, ny):
@@ -101,7 +104,28 @@ class SightGuard:
             budget -= step
         return math.dist((self.x, self.y), goal) < 12
 
+    def face_motion(self, dx, dy):
+        # Retain the current axis around 45 degrees instead of flickering on tiny path corrections.
+        fx, fy = DIRECTIONS[self.direction]
+        if fx and dx * fx > 0 and abs(dx) >= abs(dy) * 0.85:
+            return
+        if fy and dy * fy > 0 and abs(dy) >= abs(dx) * 0.85:
+            return
+        self.direction = (("right" if dx > 0 else "left") if abs(dx) > abs(dy)
+                          else ("up" if dy > 0 else "down"))
+
     def update(self, dt, player, room):
+        self.moving = False
+        captured = self.update_behavior(dt, player, room)
+        if self.moving:
+            self.still_time = 0.0
+        else:
+            self.still_time += dt
+            if self.still_time >= 0.12:
+                self.gait_origin = self.distance
+        return captured
+
+    def update_behavior(self, dt, player, room):
         if not self.active:
             return False
         if self.delay > 0:
@@ -122,7 +146,10 @@ class SightGuard:
         if self.known_locker:
             if not player.hidden:
                 self.known_locker = False
-            elif self.move_to(self.last_seen, 165, dt):
+            elif (math.dist((self.x, self.y), self.last_seen) < 12
+                  or self.move_to(self.last_seen, 165, dt)):
+                self.moving = False
+                self.direction = "up"
                 self.search_time += dt
                 return self.search_time > 1.0
             return False
@@ -133,7 +160,9 @@ class SightGuard:
             if not visible and self.lost_time > 1:
                 self.state, self.search_time = "search", 0.0
         elif self.state == "search":
-            if self.move_to(self.last_seen, 110, dt):
+            if (math.dist((self.x, self.y), self.last_seen) < 12
+                    or self.move_to(self.last_seen, 110, dt)):
+                self.moving = False
                 self.search_time += dt
                 self.direction = ["up", "right", "down", "left"][int(self.search_time / 0.85) % 4]
                 if self.search_time > 3.4:
@@ -156,10 +185,17 @@ class SightGuard:
 
     def draw(self):
         Reporter.draw_shadow(self)
-        frame = int(self.distance / 28) % 2 if self.moving else 0
-        data = self.atlas["frames"][f"sight_guard.walk.{self.direction}.{frame}"]
+        data = self.atlas["frames"][self.sprite_key()]
         left, top, width, height = data["rect"]
         px, py = data["pivot"]
         self.image.clip_draw(left, self.image.h - top - height, width, height,
                              (self.x + width / 2 - px) * SCALE,
                              (self.y + py - height / 2) * SCALE, width * SCALE, height * SCALE)
+
+    def sprite_key(self):
+        if not self.moving:
+            return f"sight_guard.idle.{self.direction}.0"
+        animation = self.atlas["animations"]["walk"]
+        distance_per_frame = animation["cycleDistance"] / animation["frameCount"]
+        frame = int((self.distance - self.gait_origin) / distance_per_frame) % animation["frameCount"]
+        return f"sight_guard.walk.{self.direction}.{frame}"
