@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import math
 
 import pico2d
 
@@ -27,6 +28,19 @@ class Furniture:
         )
 
 
+class InteractionPoint:
+    def __init__(self, name, x, y, width, height, image=None):
+        self.name, self.x, self.y = name, x, y
+        self.width, self.height, self.image = width, height, image
+        self.open_amount = 0.0
+
+    def draw(self, scale=SCALE, offset_x=0, offset_y=0):
+        if self.image and self.open_amount < 1:
+            self.image.draw(offset_x + self.x * scale,
+                            offset_y + (self.y + self.height / 2 + self.open_amount * self.height) * scale,
+                            self.width * scale, self.height * scale)
+
+
 class Archive:
     def __init__(self):
         assets = Path(__file__).parent / "assets"
@@ -47,12 +61,17 @@ class Archive:
                 images[filename] = pico2d.load_image(str(assets / "props" / filename))
             self.furniture.append(Furniture(data, images[filename]))
         self.obstacles = self.layout["fixedObstacles"] + [item.bounds for item in self.furniture]
+        self.locker = InteractionPoint("wall-locker", 170, 748, 65, 112)
+        gate_path = assets / "props/archive-gate.png"
+        gate = pico2d.load_image(str(gate_path)) if gate_path.exists() else None
+        self.north_door = InteractionPoint("north-door", 835, 795, 130, 145, gate)
+        self.targets = self.furniture + [self.locker, self.north_door]
 
     def interaction(self, player):
         # Only the reachable front edge can be investigated, never the back or sides.
         if player.direction != "up" or self.blocks(player.x, player.y):
             return None
-        for item in self.furniture:
+        for item in self.targets:
             if abs(player.x - item.x) <= item.width / 2 and 10 <= item.y - player.y <= 64:
                 return item
         return None
@@ -63,6 +82,26 @@ class Archive:
             return False
         self.map_clue_found = True
         return True
+
+    def point_blocked(self, x, y):
+        left, bottom, right, top = self.bounds
+        if not (left <= x <= right and bottom <= y <= top):
+            return True
+        return any(left <= x <= right and bottom <= y <= top
+                   for left, bottom, right, top in self.obstacles)
+
+    def line_clear(self, start, end):
+        steps = max(1, math.ceil(math.dist(start, end) / 10))
+        return all(not self.point_blocked(start[0] + (end[0] - start[0]) * n / steps,
+                                          start[1] + (end[1] - start[1]) * n / steps)
+                   for n in range(1, steps + 1))
+
+    def ray_end(self, start, angle, distance):
+        for length in range(8, round(distance) + 1, 8):
+            point = start[0] + math.cos(angle) * length, start[1] + math.sin(angle) * length
+            if self.point_blocked(*point):
+                return point
+        return start[0] + math.cos(angle) * distance, start[1] + math.sin(angle) * distance
 
     def can_take_map(self, player):
         item = self.interaction(player)
@@ -90,10 +129,15 @@ class Archive:
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
 
-    def draw(self, reporter):
+    def draw(self, reporter, guard=None):
         self.draw_background()
+        if guard is not None and guard.active:
+            guard.draw_vision(self)
         # Draw north objects first. A south object then covers the actor behind it.
-        for item in sorted([*self.furniture, reporter], key=lambda item: item.y, reverse=True):
+        actors = [] if reporter.hidden else [reporter]
+        if guard is not None and guard.active:
+            actors.append(guard)
+        for item in sorted([self.north_door, *self.furniture, *actors], key=lambda item: item.y, reverse=True):
             item.draw()
 
     def draw_overview(self, offset_x, offset_y, width):
@@ -101,3 +145,4 @@ class Archive:
         self.image.draw(offset_x + width / 2, offset_y + HEIGHT * scale / 2, width, HEIGHT * scale)
         for item in sorted(self.furniture, key=lambda item: item.y, reverse=True):
             item.draw(scale, offset_x, offset_y)
+        self.north_door.draw(scale, offset_x, offset_y)

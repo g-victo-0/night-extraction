@@ -19,6 +19,7 @@ class Reporter:
         self.walk_distance = 0.0
         self.moving = False
         self.frame = 0
+        self.hidden = False
 
     def update(self, dt, horizontal, vertical, room):
         length = math.hypot(horizontal, vertical)
