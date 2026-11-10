@@ -1,0 +1,21 @@
+{
+  "tool": "built-in image_gen",
+  "purpose": "First room map pickup and reporter motion revision",
+  "assets": [
+    {
+      "file": "maps/archive-floor.png",
+      "reference": "archive.png from the initial archive room",
+      "prompt": "Preserve the exact architectural layout, lighting, framing and dimensions. Remove only the small rolled parchment scroll near x630,y690 and restore the blue stone floor underneath it."
+    },
+    {
+      "file": "sprites/reporter-motion.png",
+      "reference": "reporter in the top row of night-extraction-sprites.png",
+      "prompt": "Transparent 5-column by 4-row grid. Rows face south, west, east, north. Each row has neutral idle, left contact, left passing, right contact, right passing. Keep the black hair, red scarf, teal jacket, brown satchel, compact top-down proportions and distinct alternating foot silhouettes. No captions or grid lines.",
+      "preparation": "Cropped equal cells, normalized with one common scale, aligned the head center and foot baseline. 160x160 cells with pivot [80,144]."
+    },
+    {
+      "file": "items/archive-map.png",
+      "prompt": "One rolled cream parchment map with a red ribbon, diagonal lower-left to upper-right, pixel-art black-brown outline, top-down three-quarter perspective, transparent alpha, readable at small size."
+    }
+  ]
+}
