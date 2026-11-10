@@ -1,0 +1,100 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "Beige sight guard in night-extraction-sprites.png",
+  "output": "sight-guard-motion.png",
+  "atlas": "sight-guard-motion.json",
+  "preparation": {
+    "cellSize": [
+      160,
+      160
+    ],
+    "pivot": [
+      80,
+      144
+    ],
+    "characterHeightByCell": [
+      90,
+      90,
+      89,
+      90,
+      91,
+      90,
+      89,
+      90,
+      91
+    ],
+    "sourceOrder": {
+      "down": [
+        0,
+        1,
+        5,
+        2,
+        6,
+        3,
+        7,
+        4,
+        8
+      ],
+      "left": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "right": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "up": [
+        0,
+        1,
+        5,
+        2,
+        6,
+        3,
+        7,
+        4,
+        8
+      ]
+    },
+    "method": "Alpha-crop existing generated cells, align cap centers, normalize proportional size and foot baseline, reorder key phases, pack. No pose synthesis or limb painting in the packing script."
+  },
+  "prompts": [
+    {
+      "direction": "down",
+      "workspaceSource": "sources/guard-down.png",
+      "generatedSource": "exec-52e2a8af-a844-4d6b-8d1d-5937bd157eb3.png",
+      "prompt": "This is a precision game animation production task. Use the attached image ONLY to preserve the exact tan-uniform guard's character identity, beige peaked cap, dark visor, short black hair, belt, small brown pouch, boots and compact pixel-art proportions. Make a NEW animation sequence with corrected foot alternation.\nDeliver a WIDE PANORAMIC TRANSPARENT PNG sprite strip with EXACTLY NINE evenly spaced full-body characters in ONE HORIZONTAL ROW, nine columns, NO additional rows. Use a roughly 3:1 landscape canvas; nine equal vertical cell zones are implied, with one small character centered in each cell, generous empty space above and below. All feet share the same horizontal ground baseline. No clipping, no labels, no cell borders. No text or numbers. Absolutely no background or cast shadows.\nALL CHARACTERS FACE SOUTH facing the camera, both eyes and mouth visible. Same orthographic top-down three-quarter camera. Same head size and cap shape in all frames; only 1-2 game-pixels of vertical body bob. Keep the torso upright; this is a calm walking cycle, not hopping or running.\nThe nine cells, from LEFT TO RIGHT, are:\n0 still IDLE, BOTH FEET ON GROUND next to each other, arms resting.\n1 CONTACT A: leg A forward, leg B back.\n2 DOWN A: leg A planted forward, body settling, leg B starts to lift.\n3 PASS A: weight over leg A underneath the hip, bent leg B passes it.\n4 UP A: leg A trails behind as leg B advances to its forward contact.\n5 CONTACT B: leg B forward, LEG A BACK. The REVERSE of frame 1.\n6 DOWN B: leg B planted forward, leg A starts to lift.\n7 PASS B: weight over leg B underneath hip, bent leg A passes it.\n8 UP B: leg B trails behind as leg A advances back toward frame 1.\nLeg A is the character's left leg; leg B is the character's right leg. In frame 1 leg A's shoe is forward toward the facing direction and leg B's shoe is back. In frame 5 REVERSE this: leg B's shoe is forward, leg A's shoe is back. The projecting shoe changes sides halfway through. Arms swing opposite the legs. The two contact frames MUST show different leading legs, not the same leg in slightly different poses.\nMake the intermediate frames distinctly different and ordered, not nine similar contact poses. Feet remain connected to legs, no doubled limbs, no motion blur, no ghosting. Match crisp detailed pixel-art of the reference. Preserve genuine alpha transparency."
+    },
+    {
+      "direction": "left",
+      "workspaceSource": "sources/guard-left.png",
+      "generatedSource": "exec-2b365263-e4ae-4366-bd2b-0591eb75c7b4.png",
+      "prompt": "This is a precision game animation production task. Use the attached image ONLY to preserve the exact tan-uniform guard's character identity, beige peaked cap, dark visor, short black hair, belt, small brown pouch, boots and compact pixel-art proportions. Make a NEW animation sequence with corrected foot alternation.\nDeliver a WIDE PANORAMIC TRANSPARENT PNG sprite strip with EXACTLY NINE evenly spaced full-body characters in ONE HORIZONTAL ROW, nine columns, NO additional rows. Use a roughly 3:1 landscape canvas; nine equal vertical cell zones are implied, with one small character centered in each cell, generous empty space above and below. All feet share the same horizontal ground baseline. No clipping, no labels, no cell borders. No text or numbers. Absolutely no background or cast shadows.\nALL CHARACTERS FACE WEST facing LEFT, nose and cap visor to the LEFT in ALL nine cells. Same orthographic top-down three-quarter camera. Same head size and cap shape in all frames; only 1-2 game-pixels of vertical body bob. Keep the torso upright; this is a calm walking cycle, not hopping or running.\nThe nine cells, from LEFT TO RIGHT, are:\n0 still IDLE, BOTH FEET ON GROUND next to each other, arms resting.\n1 CONTACT A: leg A forward, leg B back.\n2 DOWN A: leg A planted forward, body settling, leg B starts to lift.\n3 PASS A: weight over leg A underneath the hip, bent leg B passes it.\n4 UP A: leg A trails behind as leg B advances to its forward contact.\n5 CONTACT B: leg B forward, LEG A BACK. The REVERSE of frame 1.\n6 DOWN B: leg B planted forward, leg A starts to lift.\n7 PASS B: weight over leg B underneath hip, bent leg A passes it.\n8 UP B: leg B trails behind as leg A advances back toward frame 1.\nUse the leg nearest the camera as leg A (lighter beige, clearly in the foreground), the far leg is leg B (slightly darker behind it). In frame 1 LEG A stretches FORWARD toward the facing direction and LEG B stretches BACK. In frame 5 LEG A MUST stretch BACK behind the body and LEG B MUST stretch FORWARD. Therefore the visible foreground trouser leg changes from a forward diagonal in frame 1 to a REARWARD diagonal in frame 5. The near arm swings opposite the near leg. The two contact frames MUST be visibly opposite; do not draw the same foreground leg forward twice.\nMake the intermediate frames distinctly different and ordered, not nine similar contact poses. Feet remain connected to legs, no doubled limbs, no motion blur, no ghosting. Match crisp detailed pixel-art of the reference. Preserve genuine alpha transparency."
+    },
+    {
+      "direction": "right",
+      "workspaceSource": "sources/guard-right.png",
+      "generatedSource": "exec-d2ac719d-1b58-4dba-9876-0b3d15cf3543.png",
+      "prompt": "This is a precision game animation production task. Use the attached image ONLY to preserve the exact tan-uniform guard's character identity, beige peaked cap, dark visor, short black hair, belt, small brown pouch, boots and compact pixel-art proportions. Make a NEW animation sequence with corrected foot alternation.\nDeliver a WIDE PANORAMIC TRANSPARENT PNG sprite strip with EXACTLY NINE evenly spaced full-body characters in ONE HORIZONTAL ROW, nine columns, NO additional rows. Use a roughly 3:1 landscape canvas; nine equal vertical cell zones are implied, with one small character centered in each cell, generous empty space above and below. All feet share the same horizontal ground baseline. No clipping, no labels, no cell borders. No text or numbers. Absolutely no background or cast shadows.\nALL CHARACTERS FACE EAST facing RIGHT, nose and cap visor to the RIGHT in ALL nine cells. Same orthographic top-down three-quarter camera. Same head size and cap shape in all frames; only 1-2 game-pixels of vertical body bob. Keep the torso upright; this is a calm walking cycle, not hopping or running.\nThe nine cells, from LEFT TO RIGHT, are:\n0 still IDLE, BOTH FEET ON GROUND next to each other, arms resting.\n1 CONTACT A: leg A forward, leg B back.\n2 DOWN A: leg A planted forward, body settling, leg B starts to lift.\n3 PASS A: weight over leg A underneath the hip, bent leg B passes it.\n4 UP A: leg A trails behind as leg B advances to its forward contact.\n5 CONTACT B: leg B forward, LEG A BACK. The REVERSE of frame 1.\n6 DOWN B: leg B planted forward, leg A starts to lift.\n7 PASS B: weight over leg B underneath hip, bent leg A passes it.\n8 UP B: leg B trails behind as leg A advances back toward frame 1.\nUse the leg nearest the camera as leg A (lighter beige, clearly in the foreground), the far leg is leg B (slightly darker behind it). In frame 1 LEG A stretches FORWARD toward the facing direction and LEG B stretches BACK. In frame 5 LEG A MUST stretch BACK behind the body and LEG B MUST stretch FORWARD. Therefore the visible foreground trouser leg changes from a forward diagonal in frame 1 to a REARWARD diagonal in frame 5. The near arm swings opposite the near leg. The two contact frames MUST be visibly opposite; do not draw the same foreground leg forward twice.\nMake the intermediate frames distinctly different and ordered, not nine similar contact poses. Feet remain connected to legs, no doubled limbs, no motion blur, no ghosting. Match crisp detailed pixel-art of the reference. Preserve genuine alpha transparency."
+    },
+    {
+      "direction": "up",
+      "workspaceSource": "sources/guard-up.png",
+      "generatedSource": "exec-322d7aae-e30b-49d9-a971-62cf5678fb72.png",
+      "prompt": "This is a precision game animation production task. Use the attached image ONLY to preserve the exact tan-uniform guard's character identity, beige peaked cap, dark visor, short black hair, belt, small brown pouch, boots and compact pixel-art proportions. Make a NEW animation sequence with corrected foot alternation.\nDeliver a WIDE PANORAMIC TRANSPARENT PNG sprite strip with EXACTLY NINE evenly spaced full-body characters in ONE HORIZONTAL ROW, nine columns, NO additional rows. Use a roughly 3:1 landscape canvas; nine equal vertical cell zones are implied, with one small character centered in each cell, generous empty space above and below. All feet share the same horizontal ground baseline. No clipping, no labels, no cell borders. No text or numbers. Absolutely no background or cast shadows.\nALL CHARACTERS FACE NORTH facing AWAY from camera, back of head and uniform, no face. Same orthographic top-down three-quarter camera. Same head size and cap shape in all frames; only 1-2 game-pixels of vertical body bob. Keep the torso upright; this is a calm walking cycle, not hopping or running.\nThe nine cells, from LEFT TO RIGHT, are:\n0 still IDLE, BOTH FEET ON GROUND next to each other, arms resting.\n1 CONTACT A: leg A forward, leg B back.\n2 DOWN A: leg A planted forward, body settling, leg B starts to lift.\n3 PASS A: weight over leg A underneath the hip, bent leg B passes it.\n4 UP A: leg A trails behind as leg B advances to its forward contact.\n5 CONTACT B: leg B forward, LEG A BACK. The REVERSE of frame 1.\n6 DOWN B: leg B planted forward, leg A starts to lift.\n7 PASS B: weight over leg B underneath hip, bent leg A passes it.\n8 UP B: leg B trails behind as leg A advances back toward frame 1.\nLeg A is the character's left leg; leg B is the character's right leg. In frame 1 leg A's shoe is forward toward the facing direction and leg B's shoe is back. In frame 5 REVERSE this: leg B's shoe is forward, leg A's shoe is back. The projecting shoe changes sides halfway through. Arms swing opposite the legs. The two contact frames MUST show different leading legs, not the same leg in slightly different poses.\nMake the intermediate frames distinctly different and ordered, not nine similar contact poses. Feet remain connected to legs, no doubled limbs, no motion blur, no ghosting. Match crisp detailed pixel-art of the reference. Preserve genuine alpha transparency."
+    }
+  ]
+}

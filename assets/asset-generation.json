@@ -52,6 +52,12 @@
       "source": "exec-889cbf8c-1090-4528-b048-bbe23bb47093.png",
       "prompt": "Single opened kraft-paper archival evidence envelope with a blank cream temporary access permit half pulled out. One compact object, blank labels, brass paperclip, crisp pixel-art paper texture matching the walnut archive, shallow top-down three-quarter view, transparent alpha, no words, digits, symbols, people or background.",
       "preparation": "Alpha cropped and resized within 192x192. Used in the in-world permit recovery document."
+    },
+    {
+      "file": "sprites/sight-guard-motion.png",
+      "reference": "beige sight guard from night-extraction-sprites.png",
+      "promptSet": "sprites/guard-generation.json",
+      "preparation": "Four generated direction strips, 1 idle and 8 walking poses each. Existing artwork is alpha-cropped, proportionally size-normalized to 89-91 pixel character height, cap-centered and foot-aligned at [80,144], then packed into 160x160 cells. Front/back matching key phases are reordered to place opposite contacts half a cycle apart. Original selected strips are kept in sprites/sources. Runtime uses distance-based 8-frame walking and independent idle poses."
     }
   ]
 }
