@@ -1,11 +1,12 @@
 {
   "tool": "built-in image_gen",
-  "purpose": "First room map pickup and reporter motion revision",
+  "purpose": "Playable archive room, modular furniture, map pickup and reporter motion",
   "assets": [
     {
       "file": "maps/archive-floor.png",
-      "reference": "archive.png from the initial archive room",
-      "prompt": "Preserve the exact architectural layout, lighting, framing and dimensions. Remove only the small rolled parchment scroll near x630,y690 and restore the blue stone floor underneath it."
+      "reference": "Blue stone archive palette and top-down three-quarter perspective",
+      "prompt": "Empty 16:9 library shell. North built-in bookshelves flank a central blue passage. Olive locker against the northwest wall. Panelled side walls, wall lamps, corner plants and a south central locked gate. No freestanding furniture or loose items; leave a broad unobstructed stone floor.",
+      "preparation": "Resized to 1672x941; movable furniture is rendered separately."
     },
     {
       "file": "sprites/reporter-motion.png",
@@ -16,6 +17,16 @@
     {
       "file": "items/archive-map.png",
       "prompt": "One rolled cream parchment map with a red ribbon, diagonal lower-left to upper-right, pixel-art black-brown outline, top-down three-quarter perspective, transparent alpha, readable at small size."
+    },
+    {
+      "file": "props/bookcase.png",
+      "prompt": "One horizontal freestanding south-facing walnut bookcase on transparent alpha. Shallow visible top, two front rows of book spines, restrained brass details. Same top-down three-quarter view as the blue archive; no giant backboard, candles, plants or background.",
+      "preparation": "Alpha cropped and resized to 345x144."
+    },
+    {
+      "file": "props/reading-desk.png",
+      "prompt": "One walnut reading table on transparent alpha in the same top-down three-quarter view. Visible tabletop with a closed notebook, a small paper stack and an inkwell. Front apron and legs, restrained brass details; no chair or background.",
+      "preparation": "Alpha cropped and resized to 340x124."
     }
   ]
 }

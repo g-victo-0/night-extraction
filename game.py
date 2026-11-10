@@ -17,7 +17,7 @@ def panel(x, y, width, height, color):
 class Game:
     def __init__(self):
         self.room = Archive()
-        self.reporter = Reporter()
+        self.reporter = Reporter(self.room.spawn)
         font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/malgun.ttf"
         self.font = pico2d.load_font(str(font), 20)
         self.heading = pico2d.load_font(str(font.with_name("malgunbd.ttf")), 25)
@@ -57,7 +57,7 @@ class Game:
         self.font.draw(800, 610, "Caps Lock / Esc 닫기", (170, 190, 182))
         factor = 760 / 1672
         x_offset, y_offset = 260, 136
-        self.room.image.draw(640, 350, 760, 428)
+        self.room.draw_overview(x_offset, y_offset, 760)
         panel(x_offset + self.reporter.x * factor - 5, y_offset + self.reporter.y * factor - 5,
               10, 10, (243, 211, 132))
         self.font.draw(608, 554, "북문", (242, 225, 184))
@@ -65,8 +65,7 @@ class Game:
         self.font.draw(244, 110, "금색 표시 · 현재 위치      책장과 벽 · 이동 불가", (242, 225, 184))
 
     def draw(self):
-        self.room.draw()
-        self.reporter.draw()
+        self.room.draw(self.reporter)
         panel(12, 663, 190, 44, (17, 29, 32))
         self.heading.draw(25, 692, "서고", (242, 225, 184))
         if self.room.map_collected:

@@ -1,0 +1,102 @@
+{
+  "size": [
+    1672,
+    941
+  ],
+  "coordinates": "bottom-left; furniture position is center-x and front floor-y",
+  "floorBounds": [
+    110,
+    151,
+    1562,
+    790
+  ],
+  "spawn": [
+    835,
+    241
+  ],
+  "mapPickup": [
+    630,
+    251
+  ],
+  "fixedObstacles": [
+    [
+      670,
+      61,
+      1000,
+      221
+    ],
+    [
+      138,
+      748,
+      203,
+      873
+    ]
+  ],
+  "furniture": [
+    {
+      "id": "northwest-books",
+      "image": "bookcase.png",
+      "position": [
+        430,
+        591
+      ],
+      "width": 345,
+      "footprint": [
+        327,
+        52
+      ]
+    },
+    {
+      "id": "northeast-books",
+      "image": "bookcase.png",
+      "position": [
+        1240,
+        591
+      ],
+      "width": 345,
+      "footprint": [
+        327,
+        52
+      ]
+    },
+    {
+      "id": "southwest-books",
+      "image": "bookcase.png",
+      "position": [
+        430,
+        276
+      ],
+      "width": 345,
+      "footprint": [
+        327,
+        52
+      ]
+    },
+    {
+      "id": "southeast-books",
+      "image": "bookcase.png",
+      "position": [
+        1240,
+        276
+      ],
+      "width": 345,
+      "footprint": [
+        327,
+        52
+      ]
+    },
+    {
+      "id": "reading-table",
+      "image": "reading-desk.png",
+      "position": [
+        835,
+        431
+      ],
+      "width": 340,
+      "footprint": [
+        318,
+        65
+      ]
+    }
+  ]
+}

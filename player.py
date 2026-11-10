@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pico2d
 
-from room import HEIGHT, SCALE
+from room import SCALE
 
 
 class Reporter:
     SPEED = 220
 
-    def __init__(self):
+    def __init__(self, spawn):
         assets = Path(__file__).parent / "assets/sprites"
         self.image = pico2d.load_image(str(assets / "reporter-motion.png"))
         self.atlas = json.loads((assets / "reporter-motion.json").read_text(encoding="utf-8"))
-        self.x, self.y = 835.0, HEIGHT - 700.0
+        self.x, self.y = map(float, spawn)
         self.direction = "up"
         self.walk_distance = 0.0
         self.moving = False

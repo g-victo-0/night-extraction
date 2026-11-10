@@ -1,4 +1,5 @@
 import math
+from collections import deque
 import unittest
 from unittest.mock import patch
 
@@ -13,7 +14,7 @@ class FirstRoomTests(unittest.TestCase):
         font = patch("pico2d.load_font")
         self.addCleanup(image.stop)
         self.addCleanup(font.stop)
-        image.start()
+        image.start().return_value.configure_mock(w=345, h=144)
         font.start()
         self.game = Game()
 
@@ -28,8 +29,8 @@ class FirstRoomTests(unittest.TestCase):
         self.assertFalse(self.game.room.take_map(self.game.reporter))
 
     def test_map_cannot_be_taken_through_furniture(self):
-        self.game.room.map_position = (700, 300)
-        self.game.reporter.x, self.game.reporter.y = 640, 300
+        self.game.room.map_position = (835, 450)
+        self.game.reporter.x, self.game.reporter.y = 835, 400
         self.assertFalse(self.game.room.take_map(self.game.reporter))
 
     def test_map_key_requires_pickup_and_escape_closes_it(self):
@@ -69,9 +70,48 @@ class FirstRoomTests(unittest.TestCase):
 
     def test_long_frame_does_not_cross_a_bookcase(self):
         player = self.game.reporter
+        table = next(item for item in self.game.room.furniture if item.name == "reading-table")
         player.update(2, 0, 1, self.game.room)
-        self.assertLessEqual(player.y, 267)
+        self.assertLessEqual(player.y, table.bounds[1] - 9)
         self.assertFalse(self.game.room.blocks(player.x, player.y))
+
+    def test_aisles_connect_pickup_shelves_and_north_door(self):
+        room = self.game.room
+        start = tuple(room.spawn)
+        visited = {start}
+        queue = deque([start])
+        while queue:
+            x, y = queue.popleft()
+            for dx, dy in [(20, 0), (-20, 0), (0, 20), (0, -20)]:
+                point = x + dx, y + dy
+                if point not in visited and not room.blocks(*point):
+                    visited.add(point)
+                    queue.append(point)
+        targets = [tuple(room.map_position), (835, 770)]
+        targets.extend((item.x, item.y - 22) for item in room.furniture)
+        for target in targets:
+            self.assertTrue(any(math.dist(target, point) < 22 for point in visited), target)
+
+    def test_actor_is_covered_behind_a_shelf_and_visible_in_front(self):
+        room = self.game.room
+        player = self.game.reporter
+        order = []
+        shelf = room.furniture[0]
+        with patch.object(room, "draw_background"), patch.object(player, "draw", side_effect=lambda: order.append("player")):
+            patches = [
+                patch.object(item, "draw", side_effect=lambda name=item.name: order.append(name))
+                for item in room.furniture
+            ]
+            for replacement in patches:
+                replacement.start()
+                self.addCleanup(replacement.stop)
+            player.y = shelf.bounds[3] + 20
+            room.draw(player)
+            self.assertLess(order.index("player"), order.index(shelf.name))
+            order.clear()
+            player.y = shelf.y - 20
+            room.draw(player)
+            self.assertGreater(order.index("player"), order.index(shelf.name))
 
 
 if __name__ == "__main__":
