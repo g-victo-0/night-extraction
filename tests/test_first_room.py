@@ -64,6 +64,22 @@ class FirstRoomTests(unittest.TestCase):
         player.x, player.y = 430, 200
         self.assertFalse(self.game.room.take_map(player))
 
+    def test_looking_away_hides_interaction_and_prevents_investigation(self):
+        player = self.game.reporter
+        for position in [(835, 409), (430, 254)]:
+            player.x, player.y = position
+            for direction in ["left", "right", "down"]:
+                player.direction = direction
+                self.assertIsNone(self.game.room.interaction(player))
+                self.game.handle_key(pico2d.SDLK_e)
+                self.assertIsNone(self.game.reading)
+            # A small step toward the object turns the actor without crossing it.
+            self.game.update(0.01, 0, 1)
+            self.assertIsNotNone(self.game.room.interaction(player))
+            self.game.handle_key(pico2d.SDLK_e)
+            self.assertIsNotNone(self.game.reading)
+            self.game.handle_key(pico2d.SDLK_ESCAPE)
+
     def test_reading_blocks_movement_and_map_and_escape_closes_first(self):
         player = self.game.reporter
         player.x, player.y = 835, 409

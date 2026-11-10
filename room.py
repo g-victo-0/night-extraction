@@ -37,6 +37,7 @@ class Archive:
         self.map_shelf = self.layout["mapShelf"]
         self.map_clue_found = False
         self.map_collected = False
+        self.searched_shelves = set()
         self.bounds = self.layout["floorBounds"]
         self.furniture = []
         images = {}
@@ -49,7 +50,7 @@ class Archive:
 
     def interaction(self, player):
         # Only the reachable front edge can be investigated, never the back or sides.
-        if self.blocks(player.x, player.y):
+        if player.direction != "up" or self.blocks(player.x, player.y):
             return None
         for item in self.furniture:
             if abs(player.x - item.x) <= item.width / 2 and 10 <= item.y - player.y <= 64:

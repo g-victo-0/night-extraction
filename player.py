@@ -52,7 +52,18 @@ class Reporter:
         self.walk_distance = 0.0
         self.frame = 0
 
+    def draw_shadow(self):
+        renderer = pico2d.clear_canvas.__globals__["renderer"]
+        x, y = round(self.x * SCALE), round(720 - self.y * SCALE + 1)
+        pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_BLEND)
+        pico2d.SDL_SetRenderDrawColor(renderer, 4, 10, 16, 75)
+        for row in range(-3, 4):
+            radius = round(14 * math.sqrt(max(0, 1 - (row / 4) ** 2)))
+            pico2d.SDL_RenderDrawLine(renderer, x - radius, y + row, x + radius, y + row)
+        pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
+
     def draw(self):
+        self.draw_shadow()
         action = "walk" if self.moving else "idle"
         frame = self.frame if self.moving else 0
         name = f"reporter.{action}.{self.direction}.{frame}"

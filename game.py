@@ -14,6 +14,8 @@ class Game:
         self.map_open = False
         self.toast = ""
         self.toast_time = 0.0
+        self.focus_name = None
+        self.focus_time = 0.0
 
     def notify(self, text):
         self.toast = text
@@ -22,6 +24,8 @@ class Game:
     def read(self, title, *lines):
         self.reading = (title, lines)
         self.reporter.stop()
+        self.focus_name = None
+        self.focus_time = 0.0
 
     def investigate(self):
         item = self.room.interaction(self.reporter)
@@ -36,6 +40,7 @@ class Game:
                 "이 서고의 길을 접어 두었다.",
             )
         elif self.room.take_map(self.reporter):
+            self.room.searched_shelves.add(item.name)
             self.read(
                 "접힌 서고 지도",
                 "책 사이에서 접힌 종이를 꺼냈다.",
@@ -44,6 +49,7 @@ class Game:
                 "Caps Lock을 눌러 펼쳐 볼 수 있다.",
             )
         else:
+            self.room.searched_shelves.add(item.name)
             if self.room.map_collected:
                 result = "더 챙길 만한 것은 보이지 않는다."
             elif self.room.map_clue_found:
@@ -76,6 +82,13 @@ class Game:
         self.toast_time = max(0, self.toast_time - dt)
         if not self.map_open and self.reading is None:
             self.reporter.update(dt, horizontal, vertical, self.room)
+        target = self.room.interaction(self.reporter) if not self.map_open and self.reading is None else None
+        name = target.name if target else None
+        if name != self.focus_name:
+            self.focus_name = name
+            self.focus_time = 0.0
+        if target:
+            self.focus_time = min(0.16, self.focus_time + dt)
 
     def draw_map(self):
         frame(208, 75, 864, 570)
@@ -103,8 +116,14 @@ class Game:
         self.ui.room_heading(self.room.map_collected)
         if self.toast_time > 0:
             self.ui.toast(self.toast)
-            return
         item = self.room.interaction(self.reporter)
         if item is not None:
             label = "글 자세히 보기" if item.name == "reading-table" else "책장 조사하기"
-            self.ui.interaction(label)
+            if item.name == "reading-table":
+                title = "쪽지 · 읽음" if self.room.map_clue_found else "중앙 열람대"
+            elif item.name == self.room.map_shelf and self.room.map_collected:
+                title = "책장 · 지도 발견"
+            else:
+                title = "책장 · 조사함" if item.name in self.room.searched_shelves else "서고 책장"
+            progress = self.focus_time / 0.16 if self.focus_name == item.name else 0
+            self.ui.interaction(self.reporter, item, title, label, progress)

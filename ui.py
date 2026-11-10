@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pico2d
 
+from room import SCALE
+
 
 INK = (33, 43, 43)
 PAPER = (230, 218, 187)
@@ -14,18 +16,20 @@ GOLD = (157, 127, 76)
 DARK = (15, 27, 31)
 
 
-def panel(x, y, width, height, color):
+def panel(x, y, width, height, color, alpha=255):
     renderer = pico2d.clear_canvas.__globals__["renderer"]
-    pico2d.SDL_SetRenderDrawColor(renderer, *color, 255)
+    pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_BLEND)
+    pico2d.SDL_SetRenderDrawColor(renderer, *color, round(alpha))
     rect = pico2d.SDL_Rect(round(x), round(720 - y - height), round(width), round(height))
     pico2d.SDL_RenderFillRect(renderer, rect)
+    pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
 
 
-def frame(x, y, width, height, fill=DARK):
-    panel(x + 4, y - 4, width, height, (7, 14, 18))
-    panel(x, y, width, height, (8, 15, 18))
-    panel(x + 2, y + 2, width - 4, height - 4, GOLD)
-    panel(x + 3, y + 3, width - 6, height - 6, fill)
+def frame(x, y, width, height, fill=DARK, alpha=255):
+    panel(x + 4, y - 4, width, height, (7, 14, 18), alpha)
+    panel(x, y, width, height, (8, 15, 18), alpha)
+    panel(x + 2, y + 2, width - 4, height - 4, GOLD, alpha)
+    panel(x + 3, y + 3, width - 6, height - 6, fill, alpha)
 
 
 class Text:
@@ -40,7 +44,21 @@ class Text:
             raise ValueError(f"Cannot measure UI text: {text}")
         return width.value, height.value
 
-    def draw(self, x, y, text, color=LIGHT, align="left"):
+    @lru_cache(maxsize=128)
+    def image(self, text, color):
+        renderer = pico2d.clear_canvas.__globals__["renderer"]
+        surface = pico2d.TTF_RenderUTF8_Blended(self.face.font, text.encode("utf-8"), pico2d.SDL_Color(*color))
+        if not surface:
+            raise ValueError(f"Cannot render UI text: {text}")
+        try:
+            texture = pico2d.SDL_CreateTextureFromSurface(renderer, surface)
+        finally:
+            pico2d.SDL_FreeSurface(surface)
+        if not texture:
+            raise RuntimeError("Cannot create UI text texture")
+        return pico2d.Image(texture)
+
+    def draw(self, x, y, text, color=LIGHT, align="left", alpha=255):
         if not text:
             return
         width, _ = self.measure(text)
@@ -48,7 +66,9 @@ class Text:
             x -= width / 2
         elif align == "right":
             x -= width
-        self.face.draw(round(x), round(y), text, color)
+        image = self.image(text, color)
+        image.opacify(alpha / 255)
+        image.draw(round(x) + image.w / 2, round(y))
 
     def wrap(self, text, width):
         # Keep words together when possible, and break long Korean strings safely.
@@ -92,12 +112,44 @@ class Interface:
             panel(103, 664, 1, 24, GOLD)
             self.small.draw(121, 678, "지도 보유", (163, 198, 172))
 
-    def interaction(self, text):
-        width = self.body.measure(text)[0] + 104
-        x = (1280 - width) / 2
-        frame(x, 24, width, 56)
-        self.key(x + 16, 52, "E")
-        self.body.draw(x + 66, 53, text)
+    def interaction_box(self, player, title, text, progress=1):
+        width = max(self.small.measure(title)[0], self.small.measure(text)[0] + 38) + 24
+        height = 62
+        actor_x, actor_y = player.x * SCALE, player.y * SCALE
+        # Choose the side with room for the full card; never cover the actor.
+        right = actor_x + 36
+        x = right if right + width <= 1256 else actor_x - width - 36
+        x = max(24, x)
+        y = max(92, min(620, actor_y + 15)) + (1 - progress) * 6
+        return x, y, width, height
+
+    def interaction(self, player, target, title, text, progress):
+        progress = max(0, min(1, progress))
+        eased = progress * progress * (3 - 2 * progress)
+        alpha = round(255 * eased)
+        if alpha <= 0:
+            return
+        self.focus(target, alpha)
+        x, y, width, height = self.interaction_box(player, title, text, eased)
+        frame(x, y, width, height, alpha=alpha)
+        self.small.draw(x + 12, y + 46, title, MUTED, alpha=alpha)
+        panel(x + 12, y + 11, 22, 23, (224, 210, 170), alpha)
+        self.small.draw(x + 23, y + 23, "E", INK, "center", alpha=alpha)
+        self.small.draw(x + 44, y + 23, text, alpha=alpha)
+        # A short pointer joins the card to the character's shoulder.
+        pointer_x = x - 5 if x > player.x * SCALE else x + width
+        panel(pointer_x, y + 24, 5, 8, GOLD, alpha)
+
+    def focus(self, target, alpha):
+        left = (target.x - target.width / 2) * SCALE - 3
+        bottom = target.y * SCALE - 2
+        right = (target.x + target.width / 2) * SCALE + 3
+        top = (target.y + target.height) * SCALE + 2
+        # Small brass corners identify the object without washing out its art.
+        for x, y, dx, dy in [(left, bottom, 1, 1), (right, bottom, -1, 1),
+                              (left, top, 1, -1), (right, top, -1, -1)]:
+            panel(x if dx > 0 else x - 9, y, 9, 1, LIGHT, alpha * 0.75)
+            panel(x, y if dy > 0 else y - 9, 1, 9, LIGHT, alpha * 0.75)
 
     def toast(self, text):
         width = self.body.measure(text)[0] + 48
