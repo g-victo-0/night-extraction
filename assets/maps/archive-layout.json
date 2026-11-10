@@ -14,10 +14,6 @@
     835,
     241
   ],
-  "mapPickup": [
-    630,
-    251
-  ],
   "fixedObstacles": [
     [
       670,
@@ -98,5 +94,6 @@
         65
       ]
     }
-  ]
+  ],
+  "mapShelf": "southwest-books"
 }

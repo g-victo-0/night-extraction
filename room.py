@@ -1,6 +1,5 @@
 from pathlib import Path
 import json
-import math
 
 import pico2d
 
@@ -33,10 +32,10 @@ class Archive:
         assets = Path(__file__).parent / "assets"
         image_path = assets / "maps/archive-floor.png"
         self.image = pico2d.load_image(str(image_path))
-        self.map_image = pico2d.load_image(str(assets / "items/archive-map.png"))
         self.layout = json.loads((assets / "maps/archive-layout.json").read_text(encoding="utf-8"))
         self.spawn = self.layout["spawn"]
-        self.map_position = self.layout["mapPickup"]
+        self.map_shelf = self.layout["mapShelf"]
+        self.map_clue_found = False
         self.map_collected = False
         self.bounds = self.layout["floorBounds"]
         self.furniture = []
@@ -48,16 +47,26 @@ class Archive:
             self.furniture.append(Furniture(data, images[filename]))
         self.obstacles = self.layout["fixedObstacles"] + [item.bounds for item in self.furniture]
 
-    def can_take_map(self, player):
-        if self.map_collected or math.dist((player.x, player.y), self.map_position) > 64:
+    def interaction(self, player):
+        # Only the reachable front edge can be investigated, never the back or sides.
+        if self.blocks(player.x, player.y):
+            return None
+        for item in self.furniture:
+            if abs(player.x - item.x) <= item.width / 2 and 10 <= item.y - player.y <= 64:
+                return item
+        return None
+
+    def read_note(self, player):
+        item = self.interaction(player)
+        if item is None or item.name != "reading-table":
             return False
-        # Check the short path as well as distance, to avoid interaction through furniture.
-        for step in range(1, 5):
-            x = player.x + (self.map_position[0] - player.x) * step / 4
-            y = player.y + (self.map_position[1] - player.y) * step / 4
-            if self.blocks(x, y):
-                return False
+        self.map_clue_found = True
         return True
+
+    def can_take_map(self, player):
+        item = self.interaction(player)
+        return (self.map_clue_found and not self.map_collected
+                and item is not None and item.name == self.map_shelf)
 
     def take_map(self, player):
         if not self.can_take_map(player):
@@ -79,9 +88,6 @@ class Archive:
 
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
-        if not self.map_collected:
-            x, y = self.map_position
-            self.map_image.draw(x * SCALE, y * SCALE, 38, 28)
 
     def draw(self, reporter):
         self.draw_background()

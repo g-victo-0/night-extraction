@@ -21,6 +21,7 @@ class Game:
         font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/malgun.ttf"
         self.font = pico2d.load_font(str(font), 20)
         self.heading = pico2d.load_font(str(font.with_name("malgunbd.ttf")), 25)
+        self.reading = None
         self.map_open = False
         self.toast = ""
         self.toast_time = 0.0
@@ -29,7 +30,44 @@ class Game:
         self.toast = text
         self.toast_time = 2.5
 
+    def read(self, title, *lines):
+        self.reading = (title, lines)
+        self.reporter.stop()
+
+    def investigate(self):
+        item = self.room.interaction(self.reporter)
+        if item is None:
+            return
+        if self.room.read_note(self.reporter):
+            self.read(
+                "누군가 남긴 쪽지",
+                "길을 찾는 이에게.",
+                "남문을 등지고 왼편, 가장 가까운 책장.",
+                "아랫칸의 낡은 책 두 권 사이에",
+                "이 서고의 길을 접어 두었다.",
+            )
+        elif self.room.take_map(self.reporter):
+            self.read(
+                "접힌 서고 지도",
+                "책 사이를 더듬자 접힌 종이가 손에 걸린다.",
+                "펼쳐 보니 서가와 출입문의 위치가 그려져 있다.",
+                "서고 지도를 가방에 챙겼다.",
+                "Caps Lock으로 지도를 확인할 수 있다.",
+            )
+        else:
+            if self.room.map_collected:
+                result = "더 챙길 만한 것은 보이지 않는다."
+            elif self.room.map_clue_found:
+                result = "쪽지에 적힌 책장은 다른 곳인 듯하다."
+            else:
+                result = "이 많은 책을 무작정 뒤질 수는 없겠다."
+            self.read("책장 조사", "오래된 장부와 먼지 쌓인 책이 빼곡하다.", result)
+
     def handle_key(self, key):
+        if self.reading is not None:
+            if key in (pico2d.SDLK_ESCAPE, pico2d.SDLK_e):
+                self.reading = None
+            return True
         if key == pico2d.SDLK_ESCAPE:
             if self.map_open:
                 self.map_open = False
@@ -40,16 +78,25 @@ class Game:
                 self.map_open = not self.map_open
                 self.reporter.stop()
             else:
-                self.notify("먼저 바닥의 서고 지도를 챙겨 주세요.")
+                self.notify("서고의 지도를 아직 찾지 못했다.")
         elif key == pico2d.SDLK_e and not self.map_open:
-            if self.room.take_map(self.reporter):
-                self.notify("서고 지도 획득 · Caps Lock으로 확인")
+            self.investigate()
         return True
 
     def update(self, dt, horizontal, vertical):
         self.toast_time = max(0, self.toast_time - dt)
-        if not self.map_open:
+        if not self.map_open and self.reading is None:
             self.reporter.update(dt, horizontal, vertical, self.room)
+
+    def draw_reading(self):
+        panel(650, 145, 606, 425, (111, 94, 62))
+        panel(654, 149, 598, 417, (238, 228, 201))
+        title, lines = self.reading
+        self.heading.draw(684, 526, title, (40, 53, 48))
+        panel(684, 492, 536, 2, (174, 153, 113))
+        for index, line in enumerate(lines):
+            self.font.draw(684, 447 - index * 49, line, (49, 52, 45))
+        self.font.draw(684, 193, "E / Esc  접어 두기", (103, 91, 70))
 
     def draw_map(self):
         panel(208, 75, 864, 570, (15, 26, 29))
@@ -70,12 +117,17 @@ class Game:
         self.heading.draw(25, 692, "서고", (242, 225, 184))
         if self.room.map_collected:
             self.font.draw(92, 690, "지도 보유", (153, 200, 181))
-        if not self.room.map_collected and self.room.can_take_map(self.reporter):
-            x, y = self.room.map_position
-            panel(x * SCALE + 37, y * SCALE + 16, 163, 39, (17, 29, 32))
-            self.font.draw(x * SCALE + 48, y * SCALE + 44, "E  지도 챙기기", (242, 225, 184))
-        if self.toast_time > 0 and not self.map_open:
+        item = self.room.interaction(self.reporter)
+        if item is not None and not self.map_open and self.reading is None:
+            label = "E  글 자세히 보기" if item.name == "reading-table" else "E  책장 조사하기"
+            x = max(12, min(1060, self.reporter.x * SCALE + 38))
+            y = max(70, min(600, self.reporter.y * SCALE + 60))
+            panel(x, y, 200, 39, (17, 29, 32))
+            self.font.draw(x + 11, y + 28, label, (242, 225, 184))
+        if self.toast_time > 0 and not self.map_open and self.reading is None:
             panel(357, 24, 566, 43, (17, 29, 32))
             self.font.draw(378, 55, self.toast, (242, 225, 184))
         if self.map_open:
             self.draw_map()
+        if self.reading is not None:
+            self.draw_reading()

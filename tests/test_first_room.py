@@ -18,26 +18,73 @@ class FirstRoomTests(unittest.TestCase):
         font.start()
         self.game = Game()
 
-    def test_map_requires_close_range_and_is_collected_once(self):
+    def read_desk_note(self):
+        self.game.reporter.x, self.game.reporter.y = 835, 409
+        self.game.handle_key(pico2d.SDLK_e)
+        self.assertTrue(self.game.room.map_clue_found)
+        self.assertIsNotNone(self.game.reading)
+        self.game.handle_key(pico2d.SDLK_ESCAPE)
+
+    def find_map(self):
+        self.read_desk_note()
+        self.game.reporter.x, self.game.reporter.y = 430, 254
+        self.game.handle_key(pico2d.SDLK_e)
+        self.game.handle_key(pico2d.SDLK_ESCAPE)
+
+    def test_map_requires_note_and_correct_shelf_and_is_collected_once(self):
+        player = self.game.reporter
+        player.x, player.y = 430, 254
         self.game.handle_key(pico2d.SDLK_e)
         self.assertFalse(self.game.room.map_collected)
-        self.game.reporter.x, self.game.reporter.y = 600, 251
-        self.assertTrue(self.game.room.can_take_map(self.game.reporter))
+        self.assertFalse(self.game.room.can_take_map(player))
+        self.game.handle_key(pico2d.SDLK_ESCAPE)
+        self.read_desk_note()
+        player.x, player.y = 1240, 254
+        self.game.handle_key(pico2d.SDLK_e)
+        self.assertFalse(self.game.room.map_collected)
+        self.game.handle_key(pico2d.SDLK_ESCAPE)
+        player.x, player.y = 430, 254
+        self.assertTrue(self.game.room.can_take_map(player))
         self.game.handle_key(pico2d.SDLK_e)
         self.assertTrue(self.game.room.map_collected)
-        self.assertFalse(self.game.room.can_take_map(self.game.reporter))
-        self.assertFalse(self.game.room.take_map(self.game.reporter))
+        self.assertFalse(self.game.room.take_map(player))
 
-    def test_map_cannot_be_taken_through_furniture(self):
-        self.game.room.map_position = (835, 450)
-        self.game.reporter.x, self.game.reporter.y = 835, 400
-        self.assertFalse(self.game.room.take_map(self.game.reporter))
+    def test_interaction_requires_reachable_front_edge(self):
+        player = self.game.reporter
+        for x, y in [(835, 241), (835, 515), (620, 409), (835, 450)]:
+            player.x, player.y = x, y
+            self.assertIsNone(self.game.room.interaction(player))
+            self.assertFalse(self.game.room.read_note(player))
+        self.assertFalse(self.game.room.map_clue_found)
+        player.x, player.y = 835, 409
+        self.assertEqual(self.game.room.interaction(player).name, "reading-table")
+        self.assertTrue(self.game.room.read_note(player))
+        player.x, player.y = 430, 350
+        self.assertFalse(self.game.room.take_map(player))
+        player.x, player.y = 430, 200
+        self.assertFalse(self.game.room.take_map(player))
+
+    def test_reading_blocks_movement_and_map_and_escape_closes_first(self):
+        player = self.game.reporter
+        player.x, player.y = 835, 409
+        self.game.handle_key(pico2d.SDLK_e)
+        position = player.x, player.y
+        self.game.update(1, 1, 0)
+        self.assertEqual(position, (player.x, player.y))
+        self.game.handle_key(pico2d.SDLK_CAPSLOCK)
+        self.assertFalse(self.game.map_open)
+        self.assertIsNotNone(self.game.reading)
+        self.assertTrue(self.game.handle_key(pico2d.SDLK_ESCAPE))
+        self.assertIsNone(self.game.reading)
+        self.game.handle_key(pico2d.SDLK_e)
+        self.assertIsNotNone(self.game.reading)
+        self.game.handle_key(pico2d.SDLK_e)
+        self.assertIsNone(self.game.reading)
 
     def test_map_key_requires_pickup_and_escape_closes_it(self):
         self.game.handle_key(pico2d.SDLK_CAPSLOCK)
         self.assertFalse(self.game.map_open)
-        self.game.reporter.x, self.game.reporter.y = 600, 251
-        self.game.handle_key(pico2d.SDLK_e)
+        self.find_map()
         self.game.handle_key(pico2d.SDLK_CAPSLOCK)
         self.assertTrue(self.game.map_open)
         position = self.game.reporter.x, self.game.reporter.y
@@ -87,7 +134,7 @@ class FirstRoomTests(unittest.TestCase):
                 if point not in visited and not room.blocks(*point):
                     visited.add(point)
                     queue.append(point)
-        targets = [tuple(room.map_position), (835, 770)]
+        targets = [(835, 770)]
         targets.extend((item.x, item.y - 22) for item in room.furniture)
         for target in targets:
             self.assertTrue(any(math.dist(target, point) < 22 for point in visited), target)
