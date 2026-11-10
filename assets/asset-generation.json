@@ -45,7 +45,13 @@
       "file": "props/archive-ledgers.png",
       "prompt": "Four upright accounting ledgers side by side on one narrow walnut shelf. Dark blue, forest green, dark blue, dark blue. Equal-width books with blank cream upper labels and blank square lower stamp areas. Detailed pixel-art cloth and worn gold bands, shallow three-quarter view, transparent alpha, no letters, digits, symbols or people. Actual game text is rendered separately.",
       "source": "exec-f8cb029a-2c55-462e-a0bb-56fb03137a18.png",
-      "preparation": "Alpha cropped and resized to 1000x523. Period labels and verification stamps are live UI text."
+      "preparation": "Alpha cropped and resized to 1000x523. Four source names and filing numbers are live UI text; cloth color has no answer meaning."
+    },
+    {
+      "file": "items/evidence-envelope.png",
+      "source": "exec-889cbf8c-1090-4528-b048-bbe23bb47093.png",
+      "prompt": "Single opened kraft-paper archival evidence envelope with a blank cream temporary access permit half pulled out. One compact object, blank labels, brass paperclip, crisp pixel-art paper texture matching the walnut archive, shallow top-down three-quarter view, transparent alpha, no words, digits, symbols, people or background.",
+      "preparation": "Alpha cropped and resized within 192x192. Used in the in-world permit recovery document."
     }
   ]
 }
