@@ -8,22 +8,22 @@ from room import HEIGHT, SCALE
 
 
 class Reporter:
-    SPEED = 245
+    SPEED = 220
 
     def __init__(self):
         assets = Path(__file__).parent / "assets/sprites"
-        self.image = pico2d.load_image(str(assets / "night-extraction-sprites.png"))
-        self.atlas = json.loads((assets / "night-extraction-sprites.json").read_text(encoding="utf-8"))
+        self.image = pico2d.load_image(str(assets / "reporter-motion.png"))
+        self.atlas = json.loads((assets / "reporter-motion.json").read_text(encoding="utf-8"))
         self.x, self.y = 835.0, HEIGHT - 700.0
         self.direction = "up"
-        self.animation_time = 0.0
+        self.walk_distance = 0.0
+        self.moving = False
         self.frame = 0
 
     def update(self, dt, horizontal, vertical, room):
         length = math.hypot(horizontal, vertical)
         if length == 0:
-            self.frame = 0
-            self.animation_time = 0.0
+            self.stop()
             return
         if horizontal:
             self.direction = "right" if horizontal > 0 else "left"
@@ -41,14 +41,21 @@ class Reporter:
             if not room.blocks(self.x, next_y):
                 self.y = next_y
         if (self.x, self.y) != start:
-            self.animation_time += dt
-            self.frame = int(self.animation_time * 6) % 2
+            self.moving = True
+            self.walk_distance += math.dist(start, (self.x, self.y))
+            self.frame = int(self.walk_distance / 24) % 4
         else:
-            self.animation_time = 0.0
-            self.frame = 0
+            self.stop()
+
+    def stop(self):
+        self.moving = False
+        self.walk_distance = 0.0
+        self.frame = 0
 
     def draw(self):
-        name = f"reporter.walk.{self.direction}.{self.frame}"
+        action = "walk" if self.moving else "idle"
+        frame = self.frame if self.moving else 0
+        name = f"reporter.{action}.{self.direction}.{frame}"
         data = self.atlas["frames"][name]
         left, top, width, height = data["rect"]
         pivot_x, pivot_y = data["pivot"]

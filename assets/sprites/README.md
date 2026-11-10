@@ -1,5 +1,9 @@
 # 야간 반출 스프라이트 시트
 
+[실행용 기자 시트](reporter-motion.png) · [기자 프레임 좌표](reporter-motion.json)
+
+현재 실행본은 reporter-motion 시트를 사용한다. 상하좌우 방향마다 대기 1프레임과 걷기 4프레임이 있으며, 모든 프레임의 발 기준점을 맞췄다. 걷기는 시간 대신 실제 이동 거리에 맞춰 순환하고, 멈추거나 벽에 막히면 해당 방향의 대기 자세로 돌아온다.
+
 [투명 PNG](night-extraction-sprites.png) · [프레임 좌표와 애니메이션 JSON](night-extraction-sprites.json)
 
 - 기자, 시야형 경비, 청각형 경비의 상하좌우 걷기는 방향당 2프레임이다.
