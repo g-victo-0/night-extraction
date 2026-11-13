@@ -2,24 +2,20 @@ import time
 
 import pico2d
 
-from game import Game
+from menu import Application
 
 
 def main():
     pico2d.open_canvas(1280, 720, sync=True)
     try:
-        game = Game()
+        app = Application()
         previous_time = time.perf_counter()
         running = True
         while running:
             for event in pico2d.get_events():
-                if event.type == pico2d.SDL_QUIT:
-                    running = False
+                running = app.handle_event(event)
+                if not running:
                     break
-                elif event.type == pico2d.SDL_KEYDOWN:
-                    running = game.handle_key(event.key)
-                    if not running:
-                        break
             if not running:
                 break
             current_time = time.perf_counter()
@@ -28,9 +24,9 @@ def main():
             keyboard = pico2d.SDL_GetKeyboardState(None)
             horizontal = keyboard[pico2d.SDL_SCANCODE_D] - keyboard[pico2d.SDL_SCANCODE_A]
             vertical = keyboard[pico2d.SDL_SCANCODE_W] - keyboard[pico2d.SDL_SCANCODE_S]
-            game.update(dt, horizontal, vertical)
+            app.update(dt, horizontal, vertical)
             pico2d.clear_canvas()
-            game.draw()
+            app.draw()
             pico2d.update_canvas()
     finally:
         pico2d.close_canvas()

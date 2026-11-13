@@ -394,11 +394,12 @@ class Game:
             title = "책장 · 조사함"
         return title, "책장 조사하기"
 
-    def draw(self):
+    def draw(self, show_guard_status=True):
         self.room.draw(self.reporter, self.guard)
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
-        self.ui.guard_status(self.guard)
+        if show_guard_status:
+            self.ui.guard_status(self.guard)
         if self.noise_time > 0:
             self.ui.noise_ripple(1240, 569, self.noise_time)
         if self.reading is not None and self.toast_time > 0:

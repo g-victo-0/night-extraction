@@ -1,0 +1,249 @@
+"""Title, pause and settings screens for the game."""
+import json
+import os
+from pathlib import Path
+
+import pico2d as p
+
+from game import Game
+from room import Archive
+from ui import DARK, GOLD, LIGHT, MUTED, Text, panel
+
+
+ACCENT = (220, 184, 113)
+SHADE = (9, 17, 21)
+FOCUS = (47, 51, 43)
+BRIGHTNESS = ("어둡게", "기본", "밝게")
+CONTROLS = (
+    ("W A S D", "이동하고 바라보는 방향 바꾸기"),
+    ("E", "대상 앞에서 조사 · 숨기 · 문 열기"),
+    ("Tab  /  1·2", "가방 열기 · 장착 칸 선택"),
+    ("R", "장착한 도구 사용"),
+    ("J", "취재 수첩 열기"),
+    ("Caps Lock", "찾은 지도 펼치기"),
+    ("Esc", "열린 창 닫기 · 일시정지"),
+)
+
+
+class Settings:
+    def __init__(self, path=None):
+        folder = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config")
+        self.path = path if path is not None else folder / "NightExtraction" / "settings.json"
+        self.brightness = 1
+        self.guard_hint = True
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(data, dict):
+            brightness = data.get("brightness")
+            guard_hint = data.get("guard_hint")
+            if type(brightness) is int and 0 <= brightness < len(BRIGHTNESS):
+                self.brightness = brightness
+            if isinstance(guard_hint, bool):
+                self.guard_hint = guard_hint
+
+    def save(self):
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps({"brightness": self.brightness, "guard_hint": self.guard_hint}),
+                                 encoding="utf-8")
+        except OSError:
+            return False
+        return True
+
+
+class Application:
+    def __init__(self, settings=None):
+        self.settings = settings if settings is not None else Settings()
+        self.game = None
+        self.screen = self.parent_screen = "title"
+        self.selected = self.parent_selection = 0
+        self.save_failed = False
+        self.backdrop = Archive()
+        self.title_font = Text(88)
+        self.heading = Text(40)
+        self.label = Text(24)
+        self.small = Text(16)
+
+    def choices(self):
+        if self.screen == "title":
+            play = "이어 하기" if self.game is not None else "게임 시작"
+            return (("play", play), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+        if self.screen == "pause":
+            return (("play", "계속하기"), ("controls", "조작 방법"), ("settings", "설정"), ("title", "타이틀로"))
+        if self.screen == "settings":
+            return (("brightness", "화면 밝기"), ("guard_hint", "경비 상태 표시"), ("back", "뒤로"))
+        return (("back", "뒤로"),)
+
+    def buttons(self):
+        # All rectangles use the canvas's bottom-left coordinate system.
+        if self.screen == "title":
+            return [(72, 311 - i * 58, 334, 46) for i in range(4)]
+        if self.screen == "pause":
+            return [(430, 403 - i * 66, 420, 52) for i in range(4)]
+        if self.screen == "settings":
+            return [(334, 424, 612, 60), (334, 330, 612, 60), (334, 209, 168, 46)]
+        return [(334, 133, 168, 46)]
+
+    def show(self, screen, selected=0):
+        self.screen, self.selected = screen, selected
+
+    def back(self):
+        if self.screen == "pause":
+            self.show("play")
+        elif self.screen in ("controls", "settings"):
+            self.show(self.parent_screen, self.parent_selection)
+        else:
+            return False
+        return True
+
+    def change_setting(self, action, direction):
+        if action == "brightness":
+            self.settings.brightness = (self.settings.brightness + direction) % len(BRIGHTNESS)
+        else:
+            self.settings.guard_hint = not self.settings.guard_hint
+        self.save_failed = not self.settings.save()
+
+    def activate(self):
+        action, _ = self.choices()[self.selected]
+        if action == "play":
+            if self.game is None:
+                self.game = Game()
+            self.show("play")
+        elif action in ("controls", "settings"):
+            self.parent_screen, self.parent_selection = self.screen, self.selected
+            self.show(action)
+        elif action in ("brightness", "guard_hint"):
+            self.change_setting(action, 1)
+        elif action == "back":
+            return self.back()
+        elif action == "exit":
+            return False
+        else:
+            self.show("title")
+        return True
+
+    def handle_event(self, event):
+        if event.type == p.SDL_QUIT:
+            return False
+        if self.screen == "play":
+            if event.type != p.SDL_KEYDOWN:
+                return True
+            if event.key == p.SDLK_ESCAPE:
+                if self.game.stage_complete:
+                    self.game = None
+                    self.show("title")
+                    return True
+                if not self.game.modal_open:
+                    self.game.reporter.stop()
+                    self.show("pause")
+                    return True
+            return self.game.handle_key(event.key)
+
+        if event.type in (p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN):
+            if event.type == p.SDL_MOUSEBUTTONDOWN and event.button != p.SDL_BUTTON_LEFT:
+                return True
+            for index, (x, y, width, height) in enumerate(self.buttons()):
+                if x <= event.x < x + width and y <= 719 - event.y < y + height:
+                    self.selected = index
+                    if event.type == p.SDL_MOUSEBUTTONDOWN:
+                        action, _ = self.choices()[index]
+                        if action in ("brightness", "guard_hint"):
+                            self.change_setting(action, -1 if event.x < x + width - 152 else 1)
+                            return True
+                        return self.activate()
+                    break
+        elif event.type == p.SDL_KEYDOWN:
+            key = event.key
+            if key == p.SDLK_ESCAPE:
+                return self.back()
+            if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_DOWN, p.SDLK_s):
+                step = -1 if key in (p.SDLK_UP, p.SDLK_w) else 1
+                self.selected = (self.selected + step) % len(self.choices())
+            elif key in (p.SDLK_RETURN, p.SDLK_KP_ENTER, p.SDLK_SPACE):
+                return self.activate()
+            elif key in (p.SDLK_LEFT, p.SDLK_RIGHT) and self.screen == "settings":
+                action, _ = self.choices()[self.selected]
+                if action in ("brightness", "guard_hint"):
+                    self.change_setting(action, -1 if key == p.SDLK_LEFT else 1)
+        return True
+
+    def update(self, dt, horizontal, vertical):
+        if self.screen == "play":
+            self.game.update(dt, horizontal, vertical)
+
+    def draw(self):
+        live_scene = self.screen == "play" or self.screen == "pause" or (
+            self.screen in ("controls", "settings") and self.parent_screen == "pause")
+        if live_scene:
+            self.game.draw(show_guard_status=self.settings.guard_hint)
+        else:
+            self.backdrop.draw_overview(0, 0, 1280)
+
+        if self.settings.brightness == 0:
+            panel(0, 0, 1280, 720, (0, 0, 0), 52)
+        elif self.settings.brightness == 2:
+            panel(0, 0, 1280, 720, (220, 226, 225), 26)
+        if self.screen == "play":
+            return
+        if self.screen == "title":
+            self.draw_title()
+        else:
+            self.draw_overlay()
+        self.draw_buttons()
+
+    def draw_title(self):
+        panel(0, 0, 1280, 720, SHADE, 63)
+        panel(0, 0, 418, 720, SHADE, 255)
+        for index in range(72):
+            alpha = round(255 * (1 - index / 72) ** 2)
+            panel(418 + index * 5, 0, 5, 720, SHADE, alpha)
+        panel(72, 614, 45, 2, ACCENT)
+        self.small.draw(130, 615, "NIGHT EXTRACTION", ACCENT)
+        self.title_font.draw(68, 535, "야간 반출")
+        self.small.draw(74, 455, "재력가의 비리를 쫓던 기자.")
+        self.small.draw(74, 426, "경비의 눈을 피해 증거를 찾아라.", MUTED)
+        self.small.draw(74, 67, "W / S 선택   Enter 확인", MUTED)
+
+    def draw_overlay(self):
+        panel(0, 0, 1280, 720, SHADE, 182)
+        if self.screen == "pause":
+            x, y, width, height = 392, 122, 496, 476
+            heading, title_y = "일시정지", 529
+        else:
+            x, y, width, height = 300, 101, 680, 518
+            heading = "조작 방법" if self.screen == "controls" else "설정"
+            title_y = 556
+        panel(x + 5, y - 5, width, height, (5, 10, 13), 190)
+        panel(x, y, width, height, GOLD)
+        panel(x + 1, y + 1, width - 2, height - 2, DARK)
+        self.heading.draw(640, title_y, heading, align="center")
+        if self.screen == "controls":
+            for index, (key, description) in enumerate(CONTROLS):
+                row = 485 - index * 43
+                panel(334, row - 16, 144, 32, (30, 45, 47))
+                self.small.draw(406, row, key, ACCENT, "center")
+                self.small.draw(503, row, description)
+        elif self.screen == "settings":
+            self.small.draw(338, 406, "게임 화면의 밝기를 조절합니다.", MUTED)
+            self.small.draw(338, 311, "경비 머리 위의 의심·추격·수색 표시를 조절합니다.", MUTED)
+            note = "설정을 저장할 수 없습니다. 이번 실행에만 적용됩니다." if self.save_failed else "좌우 방향키 또는 클릭으로 변경"
+            self.small.draw(338, 158, note, MUTED)
+        else:
+            self.small.draw(640, 158, "Esc  계속하기", MUTED, "center")
+
+    def draw_buttons(self):
+        for index, ((action, label), (x, y, width, height)) in enumerate(zip(self.choices(), self.buttons())):
+            focused = index == self.selected
+            panel(x, y, width, height, GOLD if focused else (49, 63, 62))
+            panel(x + 1, y + 1, width - 2, height - 2, FOCUS if focused else DARK)
+            if focused:
+                panel(x, y, 3, height, ACCENT)
+            self.label.draw(x + 20, y + height / 2 + 1, label, LIGHT if focused else MUTED)
+            if action in ("brightness", "guard_hint"):
+                value = (BRIGHTNESS[self.settings.brightness] if action == "brightness"
+                         else ("켜기" if self.settings.guard_hint else "끄기"))
+                self.small.draw(x + width - 103, y + height / 2, value, ACCENT, "center")
+                self.small.draw(x + width - 165, y + height / 2, "<", ACCENT, "center")
+                self.small.draw(x + width - 41, y + height / 2, ">", ACCENT, "center")

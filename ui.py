@@ -417,4 +417,4 @@ class Interface:
         self.heading.draw(640, 458, "서고를 벗어났다", align="center")
         self.body.draw(640, 398, "복원실의 기계음이 벽 너머로 들린다.", align="center")
         self.small.draw(640, 330, "북문 개방표 확보 · 보조 기록 " + ("1" if bonus else "0") + " / 3", (174, 204, 181), "center")
-        self.small.draw(640, 220, "R  서고 다시 하기      Esc  종료", MUTED, "center")
+        self.small.draw(640, 220, "R  서고 다시 하기      Esc  타이틀로", MUTED, "center")
