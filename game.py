@@ -11,8 +11,8 @@ from ui import Interface, frame, panel
 
 
 class Game:
-    def __init__(self, seed=None):
-        self.room = Archive()
+    def __init__(self, seed=None, room=None):
+        self.room = room if room is not None else Archive()
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
         self.progress = ArchiveProgress()
@@ -394,6 +394,15 @@ class Game:
             title = "책장 · 조사함"
         return title, "책장 조사하기"
 
+    def draw_clear(self):
+        self.ui.stage_clear(self.progress.bonus_record)
+
+    def draw_caught(self):
+        self.ui.caught()
+
+    def draw_modal(self):
+        return False
+
     def draw(self, show_guard_status=True):
         self.room.draw(self.reporter, self.guard)
         if self.uv_on and not self.reporter.hidden:
@@ -406,10 +415,12 @@ class Game:
             self.ui.toast(self.toast)
         if self.stage_complete:
             if self.complete_time >= 0.9:
-                self.ui.stage_clear(self.progress.bonus_record)
+                self.draw_clear()
             return
         if self.caught:
-            self.ui.caught()
+            self.draw_caught()
+            return
+        if self.draw_modal():
             return
         if self.journal_open:
             self.ui.notebook(self.journal, self.journal_index)
@@ -429,7 +440,7 @@ class Game:
                                 self.selected_reason, self.puzzle_message, self.reporter.x,
                                 self.sources_seen, self.bank_uv_recorded, self.uv_on)
             return
-        self.ui.room_heading(self.room.map_collected)
+        self.ui.room_heading(self.room.map_collected, self.room.name)
         self.ui.objective(self.objective())
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on)
         if self.toast_time > 0:

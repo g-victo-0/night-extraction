@@ -6,7 +6,9 @@ from pathlib import Path
 import pico2d as p
 
 from game import Game
+from player import Reporter
 from room import Archive
+from restoration import Restoration
 from ui import DARK, GOLD, LIGHT, MUTED, Text, panel
 
 
@@ -61,7 +63,8 @@ class Application:
         self.selected = self.parent_selection = 0
         self.save_failed = False
         self.backdrop = Archive()
-        self.title_font = Text(88)
+        self.title_reporter = Reporter((835, 395))
+        self.title_font = Text(96)
         self.heading = Text(40)
         self.label = Text(24)
         self.small = Text(16)
@@ -79,7 +82,7 @@ class Application:
     def buttons(self):
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
-            return [(72, 311 - i * 58, 334, 46) for i in range(4)]
+            return [(166 + i * 242, 111, 220, 52) for i in range(4)]
         if self.screen == "pause":
             return [(430, 403 - i * 66, 420, 52) for i in range(4)]
         if self.screen == "settings":
@@ -128,7 +131,15 @@ class Application:
         if event.type == p.SDL_QUIT:
             return False
         if self.screen == "play":
+            if isinstance(self.game, Restoration) and event.type in (
+                    p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN, p.SDL_MOUSEBUTTONUP):
+                self.game.handle_pointer(event)
+                return True
             if event.type != p.SDL_KEYDOWN:
+                return True
+            if (event.key == p.SDLK_e and self.game.stage_complete and
+                    self.game.complete_time >= 0.9 and not isinstance(self.game, Restoration)):
+                self.game = Restoration(self.game)
                 return True
             if event.key == p.SDLK_ESCAPE:
                 if self.game.stage_complete:
@@ -158,8 +169,9 @@ class Application:
             key = event.key
             if key == p.SDLK_ESCAPE:
                 return self.back()
-            if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_DOWN, p.SDLK_s):
-                step = -1 if key in (p.SDLK_UP, p.SDLK_w) else 1
+            if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_DOWN, p.SDLK_s) or (
+                    self.screen == "title" and key in (p.SDLK_LEFT, p.SDLK_RIGHT)):
+                step = -1 if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_LEFT) else 1
                 self.selected = (self.selected + step) % len(self.choices())
             elif key in (p.SDLK_RETURN, p.SDLK_KP_ENTER, p.SDLK_SPACE):
                 return self.activate()
@@ -178,6 +190,8 @@ class Application:
             self.screen in ("controls", "settings") and self.parent_screen == "pause")
         if live_scene:
             self.game.draw(show_guard_status=self.settings.guard_hint)
+        elif self.screen == "title":
+            self.backdrop.draw(self.title_reporter)
         else:
             self.backdrop.draw_overview(0, 0, 1280)
 
@@ -194,17 +208,21 @@ class Application:
         self.draw_buttons()
 
     def draw_title(self):
-        panel(0, 0, 1280, 720, SHADE, 63)
-        panel(0, 0, 418, 720, SHADE, 255)
-        for index in range(72):
-            alpha = round(255 * (1 - index / 72) ** 2)
-            panel(418 + index * 5, 0, 5, 720, SHADE, alpha)
-        panel(72, 614, 45, 2, ACCENT)
-        self.small.draw(130, 615, "NIGHT EXTRACTION", ACCENT)
-        self.title_font.draw(68, 535, "야간 반출")
-        self.small.draw(74, 455, "재력가의 비리를 쫓던 기자.")
-        self.small.draw(74, 426, "경비의 눈을 피해 증거를 찾아라.", MUTED)
-        self.small.draw(74, 67, "W / S 선택   Enter 확인", MUTED)
+        panel(0, 0, 1280, 720, (6, 12, 17), 35)
+        # Darken the edges like an in-engine camera vignette and leave the archive visible.
+        for i in range(46):
+            alpha = round(249 * (1 - i / 46) ** 1.7)
+            panel(0, 198 + i * 5, 1280, 5, SHADE, alpha)
+        panel(0, 0, 1280, 198, SHADE)
+        for i in range(18):
+            alpha = round(170 * (1 - i / 18) ** 2)
+            panel(0, 715 - i * 5, 1280, 5, SHADE, alpha)
+        self.title_font.draw(642, 288, "야간 반출", (10, 14, 17), "center")
+        self.title_font.draw(640, 292, "야간 반출", LIGHT, "center")
+        panel(416, 221, 125, 1, GOLD)
+        panel(739, 221, 125, 1, GOLD)
+        self.small.draw(640, 220, "NIGHT EXTRACTION", ACCENT, "center")
+        self.small.draw(640, 56, "W / S 또는 방향키   ·   Enter 확인", MUTED, "center")
 
     def draw_overlay(self):
         panel(0, 0, 1280, 720, SHADE, 182)
@@ -240,7 +258,9 @@ class Application:
             panel(x + 1, y + 1, width - 2, height - 2, FOCUS if focused else DARK)
             if focused:
                 panel(x, y, 3, height, ACCENT)
-            self.label.draw(x + 20, y + height / 2 + 1, label, LIGHT if focused else MUTED)
+            title_button = self.screen == "title"
+            self.label.draw(x + width / 2 if title_button else x + 20, y + height / 2 + 1, label,
+                            LIGHT if focused else MUTED, "center" if title_button else "left")
             if action in ("brightness", "guard_hint"):
                 value = (BRIGHTNESS[self.settings.brightness] if action == "brightness"
                          else ("켜기" if self.settings.guard_hint else "끄기"))

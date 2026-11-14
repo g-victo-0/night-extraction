@@ -110,13 +110,14 @@ class Interface:
         self.small.draw(x + width / 2, y + 1, text, INK, "center")
         return width
 
-    def room_heading(self, has_map):
-        width = 240 if has_map else 116
+    def room_heading(self, has_map, name="서고"):
+        label_width = max(83, self.body.measure(name)[0] + 36)
+        width = label_width + (137 if has_map else 15)
         frame(20, 650, width, 50)
-        self.body.draw(38, 677, "서고")
+        self.body.draw(38, 677, name)
         if has_map:
-            panel(103, 664, 1, 24, GOLD)
-            self.small.draw(121, 678, "지도 보유", (163, 198, 172))
+            panel(20 + label_width, 664, 1, 24, GOLD)
+            self.small.draw(38 + label_width, 678, "지도 보유", (163, 198, 172))
 
     def interaction_box(self, player, title, text, progress=1):
         width = max(self.small.measure(title)[0], self.small.measure(text)[0] + 38) + 24
@@ -403,10 +404,10 @@ class Interface:
         pico2d.SDL_RenderDrawLines(renderer, points, len(points))
         pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
 
-    def caught(self):
+    def caught(self, reason="경비에게 발각됐다"):
         panel(0, 0, 1280, 720, (108, 25, 21), 70)
         frame(370, 240, 540, 240)
-        self.heading.draw(640, 424, "경비에게 발각됐다", (239, 154, 126), "center")
+        self.heading.draw(640, 424, reason, (239, 154, 126), "center")
         self.small.draw(640, 368, "발견한 물건과 취재 기록은 보존된다.", MUTED, "center")
         self.body.draw(640, 294, "E  입구에서 다시 시도", align="center")
 
@@ -415,6 +416,6 @@ class Interface:
         frame(280, 170, 720, 380)
         self.small.draw(640, 510, "첫 번째 구역 · 서고", MUTED, "center")
         self.heading.draw(640, 458, "서고를 벗어났다", align="center")
-        self.body.draw(640, 398, "복원실의 기계음이 벽 너머로 들린다.", align="center")
+        self.body.draw(640, 398, "북문 너머로 복원실이 보인다.", align="center")
         self.small.draw(640, 330, "북문 개방표 확보 · 보조 기록 " + ("1" if bonus else "0") + " / 3", (174, 204, 181), "center")
-        self.small.draw(640, 220, "R  서고 다시 하기      Esc  타이틀로", MUTED, "center")
+        self.small.draw(640, 220, "E  복원실 진입      Esc  타이틀로", MUTED, "center")
