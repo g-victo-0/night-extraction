@@ -3,7 +3,7 @@ import math
 
 import pico2d as p
 
-from campaign_clues import REASONS, SEAL, SHIPMENTS, correct_shipment
+from campaign_clues import EVIDENCE_FIELDS, SEAL, SHIPMENTS, correct_evidence, matches_report
 from campaign_room import Campaign, CampaignRoom
 from restoration import inside
 from room import ASSETS, SCALE
@@ -40,7 +40,9 @@ class Gallery(CampaignRoom):
         self.solved = self.permit = False
         self.check = "closed"
         self.check_time = 0
-        self.shipment = self.reason = 0
+        self.shipment = 0
+        self.evidence_focus = 0
+        self.evidence_choices = [0, 1, 0]
         self.rotation = [True, False, True]
         self.slots = [None, None, None]
         self.drag = None
@@ -130,7 +132,7 @@ class Gallery(CampaignRoom):
             if self.solved:
                 self.read("야간 반출 장부", "별 표식이 있는 거래를 지목했다. 동쪽의 별 표식 서랍을 확인하자.")
             else:
-                self.open_special("ledger", "W/S 장부   A/D 근거   E 제출")
+                self.open_special("ledger", "")
         elif name == "star-drawer":
             if self.permit:
                 self.record("gallery-extra", "별 표식 봉투의 사본",
@@ -241,12 +243,15 @@ class Gallery(CampaignRoom):
             return
         if key in (p.SDLK_w, p.SDLK_UP, p.SDLK_s, p.SDLK_DOWN):
             self.shipment = (self.shipment + (-1 if key in (p.SDLK_w, p.SDLK_UP) else 1)) % len(SHIPMENTS)
+            self.prompt = ""
         elif key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
-            self.reason = (self.reason + (-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)) % len(REASONS)
+            self.evidence_focus = (self.evidence_focus + (-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)) % 3
+        elif key == p.SDLK_SPACE:
+            self.change_evidence(self.evidence_focus)
         elif key == p.SDLK_e:
             if not all((self.shift_seen, self.door_seen, self.seal_seen)):
                 self.prompt = "세 증거를 먼저 수첩에 모아야 한다."
-            elif not correct_shipment(self.shipment, self.reason):
+            elif not correct_evidence(self.evidence_choices) or not matches_report(SHIPMENTS[self.shipment]):
                 self.prompt = "세 증거를 함께 대조해 다시 판단하자."
             else:
                 self.solved = True
@@ -254,6 +259,17 @@ class Gallery(CampaignRoom):
                 self.special = None
                 self.record("gallery-deduction", "위장 반출 확인", ("세 조건에 맞는 별 표식의 운반 기록을 찾았다.",))
                 self.read("위장 반출 확인", "별 표식의 기록만 세 증거와 일치한다.", "별 표식 서랍을 조사하자.")
+
+    def change_evidence(self, index):
+        self.prompt = ""
+        self.evidence_focus = index
+        self.evidence_choices[index] = (self.evidence_choices[index] + 1) % len(EVIDENCE_FIELDS[index][1])
+
+    def submit_box(self):
+        return self.panel_x() + 34, 150, 108, 35
+
+    def evidence_box(self, index):
+        return self.panel_x() + 34 + 183 * index, 198, 174, 65
 
     def panel_x(self):
         return 24 if self.reporter.x > 835 else 646
@@ -279,9 +295,23 @@ class Gallery(CampaignRoom):
         self.drag = None
 
     def handle_pointer(self, event):
+        point = event.x, 719 - event.y
+        if self.special == "ledger" and event.type == p.SDL_MOUSEBUTTONDOWN and event.button == p.SDL_BUTTON_LEFT:
+            for i in range(len(SHIPMENTS)):
+                if inside(point, (self.panel_x() + 34, 443 - i * 47, 542, 38)):
+                    self.shipment = i
+                    self.prompt = ""
+                    return
+            for i in range(len(EVIDENCE_FIELDS)):
+                if inside(point, self.evidence_box(i)):
+                    self.change_evidence(i)
+                    return
+            if inside(point, self.submit_box()):
+                self.special_key(p.SDLK_e)
+                return
         if self.special != "seal":
             return
-        self.pointer = event.x, 719 - event.y
+        self.pointer = point
         self.keyboard_strip = False
         if event.type == p.SDL_MOUSEMOTION:
             return
@@ -358,9 +388,16 @@ class Gallery(CampaignRoom):
                 panel(x + 34, y - 18, 542, 38, (50, 57, 46) if i == self.shipment else (26, 42, 42))
                 for column, label in zip((90, 211, 330, 466), (row.mark, row.clock, row.gate, str(row.seal))):
                     self.ui.body.draw(x + column, y, label, LIGHT, "center")
-            self.ui.small.draw(x + 34, 254, f"근거 {self.reason + 1} / {len(REASONS)}", MUTED)
-            self.ui.body.draw(x + 34, 218, REASONS[self.reason])
-            self.ui.small.draw(x + 34, 163, self.prompt, MUTED)
+            self.ui.small.draw(x + 34, 280, "장부에 붙일 증거", MUTED)
+            for i, (label, choices, _) in enumerate(EVIDENCE_FIELDS):
+                bx, by, bw, bh = self.evidence_box(i)
+                frame(bx, by, bw, bh, (51, 57, 46) if i == self.evidence_focus else (26, 42, 42))
+                self.ui.small.draw(bx + 12, by + 46, label, MUTED)
+                self.ui.body.draw(bx + 12, by + 20, choices[self.evidence_choices[i]])
+            frame(*self.submit_box(), (54, 61, 48))
+            self.ui.small.draw(x + 88, 168, "E 제출", LIGHT, "center")
+            help_text = self.prompt or "W/S 장부 · A/D 증거 선택 · Space 값 변경"
+            self.ui.small.draw(x + 159, 168, help_text, MUTED)
             return True
         return super().draw_modal()
 
@@ -388,7 +425,12 @@ class Gallery(CampaignRoom):
         panel(411, 457, 458, 1, (161, 132, 80))
         self.ui.heading.draw(640, 423, "새벽 전에", LIGHT, "center")
         count = int(self.progress.bonus_record) + int("gallery-extra" in self.journal.entries) + int("vault-extra" in self.journal.entries)
-        self.ui.small.draw(640, 300, f"보조 기록 {count} / 3", MUTED, "center")
+        elapsed = int(self.run_stats.elapsed)
+        stats = (("현장 시간", f"{elapsed // 60:02}:{elapsed % 60:02}"),
+                 ("재시도", str(self.run_stats.retries)), ("보조 기록", f"{count} / 3"))
+        for x, (label, value) in zip((458, 640, 822), stats):
+            self.ui.small.draw(x, 320, label, MUTED, "center")
+            self.ui.body.draw(x, 287, value, LIGHT, "center")
         closing = "세 기록을 교차 검증해 비리의 전모를 보도했다." if count == 3 else "기밀문서와 함께 저택을 빠져나왔다."
         self.ui.body.draw(640, 357, closing, LIGHT, "center")
-        self.ui.small.draw(640, 247, "Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 227, "Esc  타이틀로", MUTED, "center")

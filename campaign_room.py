@@ -25,6 +25,7 @@ class CampaignRoom(Game):
     def __init__(self, previous, layout, campaign):
         super().__init__(room=Archive(layout))
         self.progress = previous.progress
+        self.run_stats = previous.run_stats
         self.journal = previous.journal
         self.campaign = campaign
         self.special = None

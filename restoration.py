@@ -85,6 +85,7 @@ class Restoration(Game):
     def __init__(self, previous):
         super().__init__(room=Workshop())
         self.progress = previous.progress
+        self.run_stats = previous.run_stats
         self.journal = previous.journal
         self.record("restoration-entry", "복원실 진입",
                     ("서고에서 확보한 북문 개방표로 복원실에 들어왔다.",

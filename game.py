@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import pico2d
 
 from archive_story import (ArchiveProgress, Journal, MAP_NOTE, CATALOGUE, UV_CLUE,
@@ -10,12 +12,19 @@ from room import Archive
 from ui import Interface, frame, panel
 
 
+@dataclass
+class RunStats:
+    elapsed: float = 0.0
+    retries: int = 0
+
+
 class Game:
     def __init__(self, seed=None, room=None):
         self.room = room if room is not None else Archive()
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
         self.guards = [self.guard]
+        self.run_stats = RunStats()
         self.progress = ArchiveProgress()
         self.case = LedgerCase(seed)
         self.sources_seen = set()
@@ -244,6 +253,8 @@ class Game:
         self.focus_name, self.focus_time = None, 0.0
 
     def retry(self):
+        if self.caught:
+            self.run_stats.retries += 1
         self.close_panels()
         self.reporter.x, self.reporter.y = map(float, self.room.spawn)
         self.reporter.direction, self.reporter.hidden = "up", False
@@ -347,6 +358,7 @@ class Game:
             return
         if self.caught:
             return
+        self.run_stats.elapsed += dt
         if not self.modal_open and not self.reporter.hidden:
             self.reporter.update(dt, horizontal, vertical, self.room)
         if self.update_guards(dt):
