@@ -4,7 +4,7 @@ import math
 
 import pico2d
 
-from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, feet_overlap, footprint, object_size
+from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, feet_cross, feet_overlap, footprint, object_size
 
 
 WIDTH = 1672
@@ -141,6 +141,13 @@ class Archive:
                 and min_y + FOOT_HALF_DEPTH <= y <= max_y - FOOT_HALF_DEPTH):
             return True
         return any(feet_overlap(x, y, rect) for rect in self.obstacles)
+
+    def movement_clear(self, start, end):
+        if self.blocks(*start) or self.blocks(*end):
+            return False
+        x, y = start
+        dx, dy = end[0] - x, end[1] - y
+        return not any(feet_cross(x, y, dx, dy, rect) for rect in self.obstacles)
 
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)

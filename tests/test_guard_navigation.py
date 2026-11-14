@@ -1,0 +1,111 @@
+import math
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from guard import SightGuard
+from restoration import Workshop
+from room import Archive
+
+
+class GuardNavigationTests(unittest.TestCase):
+    def setUp(self):
+        images = patch("pico2d.load_image")
+        images.start().return_value.configure_mock(w=345, h=144)
+        self.addCleanup(images.stop)
+        self.room = Workshop()
+        self.guard = SightGuard(self.room)
+        self.guard.delay = 0
+        self.player = SimpleNamespace(hidden=True, x=835, y=246)
+
+    def step(self, dt=0.05):
+        guard = self.guard
+        captured = guard.update(dt, self.player, self.room)
+        self.assertFalse(self.room.blocks(guard.x, guard.y))
+        return captured
+
+    def test_patrol_completes_two_rectangles_without_stalling(self):
+        points = self.room.patrol
+        self.assertEqual(len(points), 4)
+        self.assertEqual(len({x for x, _ in points}), 2)
+        self.assertEqual(len({y for _, y in points}), 2)
+        route = []
+        for _ in range(1600):
+            index = self.guard.route_index
+            self.step()
+            if self.guard.route_index != index:
+                position = (self.guard.x, self.guard.y)
+                self.assertLess(math.dist(position, points[index]), 1)
+                route.append(index)
+                if len(route) == 8:
+                    break
+        self.assertEqual(route, [1, 2, 3, 0] * 2)
+
+    def test_lost_target_is_searched_in_four_directions_then_original_position(self):
+        guard = self.guard
+        guard.x, guard.y = 835, 610
+        guard.direction = "down"
+        # First trigger the normal sighting path on the north side of the workbench.
+        self.player = SimpleNamespace(hidden=False, x=835, y=572)
+        for _ in range(30):
+            self.step()
+            if guard.state == "chase":
+                break
+        self.assertEqual(guard.state, "chase")
+        original = guard.patrol_resume
+        next_index = guard.route_index
+        self.player.hidden = True
+        # Simulate loss after a pursuit around the workbench has already started.
+        guard.x, guard.y = 835, 430
+        guard.path_goal = None
+        guard.lost_time = 1.1
+        self.step()
+
+        seen = []
+        scan_position = None
+        for _ in range(650):
+            self.assertFalse(self.step())
+            if guard.state == "search" and guard.search_time:
+                if scan_position is None:
+                    scan_position = (guard.x, guard.y)
+                self.assertEqual((guard.x, guard.y), scan_position)
+                if not seen or seen[-1] != guard.direction:
+                    seen.append(guard.direction)
+            if guard.state == "patrol":
+                break
+        self.assertEqual(seen, ["up", "right", "down", "left"])
+        self.assertLess(math.dist(scan_position, (835, 572)), 12)
+        self.assertEqual(guard.state, "patrol")
+        self.assertLess(math.dist((guard.x, guard.y), original), 1)
+        self.assertEqual(guard.route_index, next_index)
+
+    def test_search_can_find_player_again_while_turning(self):
+        guard = self.guard
+        guard.x, guard.y = 835, 640
+        guard.begin_search((835, 640))
+        self.player = SimpleNamespace(hidden=False, x=970, y=640)
+        for _ in range(65):
+            self.step()
+            if guard.state == "chase":
+                break
+        self.assertEqual(guard.state, "chase")
+        self.assertEqual(guard.last_seen, (970, 640))
+
+    def test_unreachable_target_ends_at_reachable_side_of_workbench(self):
+        navigator = self.guard.navigator
+        start, blocked = (835, 425), (835, 510)
+        self.assertTrue(self.room.blocks(*blocked))
+        path = navigator.path(start, blocked)
+        self.assertTrue(path)
+        self.assertLess(math.dist(path[-1], blocked), 70)
+        for a, b in zip([start, *path], path):
+            self.assertTrue(navigator.clear(a, b))
+
+    def test_path_detects_short_diagonal_graze_even_with_clear_endpoints(self):
+        room = Archive()
+        room.obstacles = [(300, 300, 400, 400)]
+        a, b = (286, 308), (301, 290)
+        self.assertFalse(room.blocks(*a))
+        self.assertFalse(room.blocks(*b))
+        self.assertFalse(room.movement_clear(a, b))
+        self.assertTrue(room.movement_clear((287, 310), (287, 420)))

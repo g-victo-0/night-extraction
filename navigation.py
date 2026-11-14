@@ -9,53 +9,69 @@ class Navigator:
     def __init__(self, room):
         self.room = room
         left, bottom, right, top = room.bounds
+        step = self.STEP
         self.nodes = {
-            (x, y) for x in range(math.ceil(left / 20) * 20, int(right), 20)
-            for y in range(math.ceil(bottom / 20) * 20, int(top), 20)
+            (x, y) for x in range(math.ceil(left / step) * step, int(right), step)
+            for y in range(math.ceil(bottom / step) * step, int(top), step)
             if not room.blocks(x, y)
         }
+        self.edges = {}
 
     def clear(self, start, end):
-        steps = max(1, math.ceil(math.dist(start, end) / 6))
-        return all(not self.room.blocks(start[0] + (end[0] - start[0]) * n / steps,
-                                        start[1] + (end[1] - start[1]) * n / steps)
-                   for n in range(steps + 1))
+        return self.room.movement_clear(start, end)
+
+    def neighbors(self, current):
+        if current not in self.edges:
+            x, y = current
+            step = self.STEP
+            candidates = ((x + step, y), (x - step, y), (x, y + step), (x, y - step))
+            self.edges[current] = tuple(point for point in candidates
+                                        if point in self.nodes and self.clear(current, point))
+        return self.edges[current]
 
     def path(self, start, end, smooth=True):
         if smooth and self.clear(start, end):
             return [end]
-        first = min(self.nodes, key=lambda p: math.dist(p, start))
-        goal = min(self.nodes, key=lambda p: math.dist(p, end))
-        frontier = [(0, first)]
-        costs, previous = {first: 0}, {}
-        while frontier:
-            _, current = heapq.heappop(frontier)
-            if current == goal:
-                break
-            for dx, dy in [(20, 0), (-20, 0), (0, 20), (0, -20)]:
-                point = current[0] + dx, current[1] + dy
-                new_cost = costs[current] + 20
-                if point in self.nodes and new_cost < costs.get(point, float("inf")):
-                    costs[point], previous[point] = new_cost, current
-                    heapq.heappush(frontier, (new_cost + math.dist(point, goal), point))
-        if goal not in costs:
+        first = next((point for point in sorted(self.nodes, key=lambda p: (math.dist(p, start), p))
+                      if self.clear(start, point)), None)
+        if first is None:
             return []
-        path, current = [goal], goal
-        while current != first:
-            current = previous[current]
-            path.append(current)
+
+        frontier = [(math.dist(first, end), 0, first)]
+        costs, previous = {first: 0}, {}
+        closest = first
+        best_distance = math.dist(first, end)
+        found = False
+        while frontier:
+            _, cost, current = heapq.heappop(frontier)
+            if cost != costs[current]:
+                continue
+            distance = math.dist(current, end)
+            if distance < best_distance:
+                closest, best_distance = current, distance
+            if distance <= self.STEP * 1.5 and self.clear(current, end):
+                closest, found = current, True
+                break
+            for point in self.neighbors(current):
+                new_cost = cost + self.STEP
+                if new_cost < costs.get(point, math.inf):
+                    costs[point], previous[point] = new_cost, current
+                    heapq.heappush(frontier, (new_cost + math.dist(point, end), new_cost, point))
+
+        # If the target is inside furniture, search from the nearest reachable tile.
+        path = [closest]
+        while path[-1] != first:
+            path.append(previous[path[-1]])
         path.reverse()
-        if self.clear(goal, end):
+        if found and path[-1] != end:
             path.append(end)
         if not smooth:
             return path
-        # Remove grid zigzags while retaining the same walkable corridor.
+
         smoothed, anchor, index = [], start, 0
         while index < len(path):
-            farthest = index
-            for candidate in range(index, len(path)):
-                if self.clear(anchor, path[candidate]):
-                    farthest = candidate
+            farthest = next(candidate for candidate in range(len(path) - 1, index - 1, -1)
+                            if self.clear(anchor, path[candidate]))
             anchor = path[farthest]
             smoothed.append(anchor)
             index = farthest + 1

@@ -13,6 +13,10 @@ from room import SCALE
 class SightGuard:
     RANGE = 310
     HALF_ANGLE = math.radians(40)
+    SCAN_DIRECTIONS = ("up", "right", "down", "left")
+    SCAN_STEP = 0.85
+    ROUTE_STALL_LIMIT = 1.5
+    REPATH_INTERVAL = 0.18
 
     def __init__(self, room):
         assets = Path(__file__).parent / "assets/sprites"
@@ -30,6 +34,8 @@ class SightGuard:
         self.direction = "down" if self.full_duty else "right"
         self.state, self.route_index = "patrol", 1
         self.suspicion = self.lost_time = self.search_time = 0.0
+        self.search_stall = self.route_stall = self.locker_stall = 0.0
+        self.patrol_resume = None
         self.path, self.path_goal = [], None
         self.repath = 0.0
         self.distance = 0.0
@@ -47,15 +53,32 @@ class SightGuard:
         self.reset()
 
     def respond_to_noise(self, position):
-        # Keep the guard at his current location instead of spawning/resetting him.
+        # Expanding the route changes the next checkpoint, without moving the guard.
         self.full_duty = True
         self.route = list(self.full_route)
+        if self.state == "patrol":
+            self.route_index = min(range(len(self.route)),
+                                   key=lambda i: math.dist((self.x, self.y), self.route[i]))
+        self.route_index %= len(self.route)
         if self.state != "chase":
-            self.state, self.last_seen = "search", position
-            self.search_time = 0.0
+            self.remember_patrol()
+            self.begin_search(position)
             self.delay = 1.0
-            self.path = []
             self.moving = False
+
+    def remember_patrol(self):
+        if self.state == "patrol":
+            self.patrol_resume = (self.x, self.y)
+
+    def begin_search(self, position):
+        self.state, self.last_seen = "search", position
+        self.search_time = self.search_stall = 0.0
+        self.path_goal = None
+
+    def resume_route(self):
+        self.state = "return"
+        self.route_stall = 0.0
+        self.path_goal = None
 
     def can_see(self, player, room):
         if player.hidden:
@@ -71,38 +94,47 @@ class SightGuard:
         return room.line_clear((self.x, self.y), (player.x, player.y))
 
     def notice_hiding(self, position):
+        self.remember_patrol()
         self.known_locker = True
         self.last_seen = position
         self.state = "chase"
-        self.search_time = 0.0
-        self.path = []
+        self.search_time = self.locker_stall = 0.0
+        self.path_goal = None
 
     def move_to(self, goal, speed, dt):
+        goal = tuple(goal)
+        position = (self.x, self.y)
         self.repath -= dt
-        if self.path_goal != goal or self.repath <= 0:
-            self.path = self.navigator.path((self.x, self.y), goal)
+        # Keep a valid detour until the moving target has shifted enough to justify replanning.
+        if (self.path_goal is None or
+                (self.path_goal != goal and (self.repath <= 0 or not self.path))):
+            self.path = self.navigator.path(position, goal)
             self.path_goal = goal
-            self.repath = 0.45
+            self.repath = self.REPATH_INTERVAL
         budget = speed * dt
         self.moving = False
         while self.path and budget > 0:
             target = self.path[0]
             dx, dy = target[0] - self.x, target[1] - self.y
             length = math.hypot(dx, dy)
-            if length < 1:
+            if length < 0.001:
                 self.path.pop(0)
                 continue
-            self.face_motion(dx, dy)
             step = min(length, budget, 6)
             nx, ny = self.x + dx / length * step, self.y + dy / length * step
-            if self.navigator.room.blocks(nx, ny):
+            if not self.navigator.clear((self.x, self.y), (nx, ny)):
                 self.path = []
+                self.path_goal = None
                 break
+            self.face_motion(dx, dy)
             self.x, self.y = nx, ny
             self.distance += step
             self.moving = True
             budget -= step
-        return math.dist((self.x, self.y), goal) < 12
+            if step >= length:
+                self.path.pop(0)
+        return (not self.path and math.dist((self.x, self.y), goal) < 1 and
+                self.navigator.clear((self.x, self.y), goal))
 
     def face_motion(self, dx, dy):
         # Retain the current axis around 45 degrees instead of flickering on tiny path corrections.
@@ -135,48 +167,85 @@ class SightGuard:
             return True
         visible = self.can_see(player, room)
         if visible:
-            self.last_seen = (player.x, player.y)
             self.lost_time = 0.0
             self.suspicion = min(1.0, self.suspicion + dt / 0.9)
             if self.suspicion >= 1:
+                self.remember_patrol()
                 self.state = "chase"
+            if self.state == "chase":
+                self.last_seen = (player.x, player.y)
         else:
             self.suspicion = max(0.0, self.suspicion - dt * 0.7)
             self.lost_time += dt
         if self.known_locker:
             if not player.hidden:
                 self.known_locker = False
-            elif (math.dist((self.x, self.y), self.last_seen) < 12
-                  or self.move_to(self.last_seen, 165, dt)):
+            elif self.move_to(self.last_seen, 165, dt):
                 self.moving = False
                 self.direction = "up"
                 self.search_time += dt
                 return self.search_time > 1.0
-            return False
+            else:
+                self.locker_stall = 0.0 if self.moving else self.locker_stall + dt
+                if self.locker_stall >= self.ROUTE_STALL_LIMIT:
+                    self.known_locker = False
+                    self.begin_search(self.last_seen)
+                return False
         if self.state == "chase":
             self.move_to(self.last_seen, 165, dt)
             if visible and math.dist((self.x, self.y), (player.x, player.y)) < 31:
                 return True
             if not visible and self.lost_time > 1:
-                self.state, self.search_time = "search", 0.0
+                self.begin_search(self.last_seen)
         elif self.state == "search":
-            if (math.dist((self.x, self.y), self.last_seen) < 12
-                    or self.move_to(self.last_seen, 110, dt)):
-                self.moving = False
-                self.search_time += dt
-                self.direction = ["up", "right", "down", "left"][int(self.search_time / 0.85) % 4]
-                if self.search_time > 3.4:
-                    self.state = "return"
-                    self.route_index = min(range(len(self.route)), key=lambda i: math.dist((self.x, self.y), self.route[i]))
+            # Hold the current look direction while confirming a sighting.
+            if not visible or self.search_time == 0:
+                self.search(dt)
         elif self.state == "return":
-            if self.move_to(self.route[self.route_index], 100, dt):
-                self.state = "patrol"
-                self.route_index = (self.route_index + 1) % len(self.route)
-        elif visible:
-            self.moving = False
-        elif self.move_to(self.route[self.route_index], 95, dt):
-            self.route_index = (self.route_index + 1) % len(self.route)
+            self.return_to_patrol(dt)
+        elif not visible:
+            self.patrol(dt)
         return False
+
+    def search(self, dt):
+        if self.search_time == 0:
+            near = math.dist((self.x, self.y), self.last_seen) < 12
+            arrived = (near and self.navigator.clear((self.x, self.y), self.last_seen)
+                       or self.move_to(self.last_seen, 110, dt))
+            self.search_stall = 0.0 if self.moving else self.search_stall + dt
+            if not arrived and self.search_stall < 0.65:
+                return
+        self.moving = False
+        index = int(self.search_time / self.SCAN_STEP)
+        self.direction = self.SCAN_DIRECTIONS[min(index, len(self.SCAN_DIRECTIONS) - 1)]
+        self.search_time += dt
+        if self.search_time >= len(self.SCAN_DIRECTIONS) * self.SCAN_STEP:
+            self.resume_route()
+
+    def return_to_patrol(self, dt):
+        target = self.patrol_resume if self.patrol_resume is not None else self.route[self.route_index]
+        if self.move_to(target, 100, dt):
+            if self.patrol_resume is None:
+                self.route_index = (self.route_index + 1) % len(self.route)
+            self.patrol_resume = None
+            self.route_stall = 0.0
+            self.state = "patrol"
+        else:
+            self.route_stall = 0.0 if self.moving else self.route_stall + dt
+            if self.route_stall >= self.ROUTE_STALL_LIMIT:
+                if self.patrol_resume is None:
+                    self.route_index = (self.route_index + 1) % len(self.route)
+                self.patrol_resume = None
+                self.route_stall = 0.0
+                self.path_goal = None
+
+    def patrol(self, dt):
+        arrived = self.move_to(self.route[self.route_index], 95, dt)
+        self.route_stall = 0.0 if self.moving else self.route_stall + dt
+        if arrived or self.route_stall >= self.ROUTE_STALL_LIMIT:
+            self.route_index = (self.route_index + 1) % len(self.route)
+            self.route_stall = 0.0
+            self.path_goal = None
 
     def draw_vision(self, room):
         dx, dy = DIRECTIONS[self.direction]
