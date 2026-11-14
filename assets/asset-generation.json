@@ -109,6 +109,12 @@
       "source": "exec-629d637a-a889-4490-9a9d-6a6dd037585b.png",
       "reference": "sight-guard-motion.png",
       "preparation": "Original cardinal sprites plus separately drawn southeast and northeast rows. Crop and align to (80, 144), use all eight gait phases, mirror for southwest and northwest."
+    },
+    {
+      "file": "maps/vault-floor.png",
+      "source": "exec-77d9f694-9ef3-4735-869e-4500713254b5.png",
+      "reference": "Previous vault floor with an arched south doorway",
+      "prompt": "Preserve the room and north safe. Replace the near south arch and front-facing lamps with a flat opening and a continuous walkable corridor aligned to the stone floor."
     }
   ]
 }
