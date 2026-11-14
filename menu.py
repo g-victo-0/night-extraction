@@ -5,13 +5,14 @@ from pathlib import Path
 
 import pico2d as p
 
+from capture_scene import CaptureScene
 from game import Game
 from gallery import Gallery
 from vault import Vault
 from player import Reporter
 from room import Archive
 from restoration import Restoration
-from ui import DARK, GOLD, LIGHT, MUTED, Text, panel
+from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 
 
 ACCENT = (220, 184, 113)
@@ -66,6 +67,7 @@ class Application:
     def __init__(self, settings=None):
         self.settings = settings if settings is not None else Settings()
         self.game = self.gallery = self.vault = None
+        self.capture = None
         self.alarm_music = None
         self.alarm_playing = False
         self.screen = self.parent_screen = "title"
@@ -82,6 +84,8 @@ class Application:
         if self.screen == "title":
             play = "이어 하기" if self.game is not None else "게임 시작"
             return (("play", play), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+        if self.screen == "game_over":
+            return (("retry", "다시 시도"), ("discard", "타이틀로"))
         if self.screen == "pause":
             return (("play", "계속하기"), ("controls", "조작 방법"), ("settings", "설정"), ("title", "타이틀로"))
         if self.screen == "settings":
@@ -92,6 +96,8 @@ class Application:
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
             return [(166 + i * 242, 111, 220, 52) for i in range(4)]
+        if self.screen == "game_over":
+            return [(390, 246, 240, 53), (650, 246, 240, 53)]
         if self.screen == "pause":
             return [(430, 403 - i * 66, 420, 52) for i in range(4)]
         if self.screen == "settings":
@@ -101,8 +107,19 @@ class Application:
     def show(self, screen, selected=0):
         self.screen, self.selected = screen, selected
 
+    def reset_to_title(self):
+        self.game = self.gallery = self.vault = None
+        self.show("title")
+
+    def finish_capture(self):
+        self.capture.close()
+        self.capture = None
+        self.show("game_over")
+
     def back(self):
-        if self.screen == "pause":
+        if self.screen == "game_over":
+            self.reset_to_title()
+        elif self.screen == "pause":
             self.show("play")
         elif self.screen in ("controls", "settings"):
             self.show(self.parent_screen, self.parent_selection)
@@ -121,7 +138,12 @@ class Application:
 
     def activate(self):
         action, _ = self.choices()[self.selected]
-        if action == "play":
+        if action == "retry":
+            self.game.retry()
+            self.show("play")
+        elif action == "discard":
+            self.reset_to_title()
+        elif action == "play":
             if self.game is None:
                 self.game = Game()
             self.show("play")
@@ -140,7 +162,13 @@ class Application:
 
     def handle_event(self, event):
         if event.type == p.SDL_QUIT:
+            if self.capture is not None:
+                self.capture.close()
             return False
+        if self.screen == "capture":
+            if event.type == p.SDL_KEYDOWN and event.key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
+                self.finish_capture()
+            return True
         if self.screen == "play":
             if event.type in (
                     p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN, p.SDL_MOUSEBUTTONUP):
@@ -153,8 +181,7 @@ class Application:
                 return True
             if event.key == p.SDLK_ESCAPE:
                 if self.game.stage_complete:
-                    self.game = self.gallery = self.vault = None
-                    self.show("title")
+                    self.reset_to_title()
                     return True
                 if not self.game.modal_open:
                     self.game.reporter.stop()
@@ -180,7 +207,7 @@ class Application:
             if key == p.SDLK_ESCAPE:
                 return self.back()
             if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_DOWN, p.SDLK_s) or (
-                    self.screen == "title" and key in (p.SDLK_LEFT, p.SDLK_RIGHT)):
+                    self.screen in ("title", "game_over") and key in (p.SDLK_LEFT, p.SDLK_RIGHT)):
                 step = -1 if key in (p.SDLK_UP, p.SDLK_w, p.SDLK_LEFT) else 1
                 self.selected = (self.selected + step) % len(self.choices())
             elif key in (p.SDLK_RETURN, p.SDLK_KP_ENTER, p.SDLK_SPACE):
@@ -231,9 +258,22 @@ class Application:
             if hasattr(self.game, "alarm_audio"):
                 self.game.alarm_audio = self.settings.alarm_audio
             self.game.update(dt, horizontal, vertical)
+            if self.game.caught:
+                self.capture = CaptureScene(self.game)
+                self.show("capture")
+        elif self.screen == "capture" and self.capture.update(dt):
+            self.finish_capture()
         self.sync_alarm()
 
     def draw(self):
+        if self.screen == "capture":
+            self.capture.draw()
+            return
+        if self.screen == "game_over":
+            self.game.room.draw(self.game.reporter, *self.game.guards)
+            self.draw_game_over()
+            self.draw_buttons()
+            return
         live_scene = self.screen == "play" or self.screen == "pause" or (
             self.screen in ("controls", "settings") and self.parent_screen == "pause")
         if live_scene:
@@ -254,6 +294,16 @@ class Application:
         else:
             self.draw_overlay()
         self.draw_buttons()
+
+    def draw_game_over(self):
+        panel(0, 0, 1280, 720, (10, 12, 18), 197)
+        frame(352, 188, 576, 346, (21, 26, 30))
+        panel(354, 529, 572, 3, (168, 67, 54))
+        self.small.draw(640, 490, "GAME OVER", (221, 146, 120), "center")
+        self.heading.draw(640, 433, self.game.capture_reason, LIGHT, "center")
+        self.small.draw(640, 371, self.game.room.name + "  /  취재 중단", MUTED, "center")
+        self.small.draw(640, 329, "다시 시도하면 발견한 물건과 기록을 유지한다.", MUTED, "center")
+        self.small.draw(640, 216, "방향키 선택 · Enter 확인", MUTED, "center")
 
     def draw_title(self):
         panel(0, 0, 1280, 720, (6, 12, 17), 35)
@@ -307,7 +357,7 @@ class Application:
             panel(x + 1, y + 1, width - 2, height - 2, FOCUS if focused else DARK)
             if focused:
                 panel(x, y, 3, height, ACCENT)
-            title_button = self.screen == "title"
+            title_button = self.screen in ("title", "game_over")
             self.label.draw(x + width / 2 if title_button else x + 20, y + height / 2 + 1, label,
                             LIGHT if focused else MUTED, "center" if title_button else "left")
             if action in ("brightness", "guard_hint", "alarm_audio"):

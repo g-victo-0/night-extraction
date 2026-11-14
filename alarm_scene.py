@@ -5,6 +5,7 @@ from pathlib import Path
 import pico2d as p
 
 from room import HEIGHT, SCALE, WIDTH
+from scene_camera import SceneCamera
 from ui import LIGHT, MUTED, panel
 
 
@@ -20,7 +21,7 @@ class AlarmScene:
     def __init__(self, vault):
         self.vault = vault
         self.time = 0.0
-        self.target = None
+        self.view = SceneCamera()
         self.audio = None
         self.cue_played = False
         guard = vault.reserve
@@ -87,24 +88,7 @@ class AlarmScene:
                 y + (HEIGHT * SCALE / 2 - y) * pullback)
 
     def draw(self):
-        renderer = p.clear_canvas.__globals__["renderer"]
-        if self.target is None:
-            self.target = p.SDL_CreateTexture(renderer, p.SDL_PIXELFORMAT_RGBA8888,
-                                               p.SDL_TEXTUREACCESS_TARGET, 1280, 720)
-        previous = p.SDL_GetRenderTarget(renderer)
-        if self.target and p.SDL_SetRenderTarget(renderer, self.target) == 0:
-            try:
-                p.clear_canvas()
-                self.vault.room.draw(self.vault.reporter, *self.vault.guards)
-            finally:
-                p.SDL_SetRenderTarget(renderer, previous)
-            zoom, x, y = self.camera()
-            w, h = round(1280 / zoom), round(720 / zoom)
-            source = p.SDL_Rect(round(max(0, min(1280 - w, x - w / 2))),
-                                round(max(0, min(720 - h, y - h / 2))), w, h)
-            p.SDL_RenderCopy(renderer, self.target, source, None)
-        else:
-            self.vault.room.draw(self.vault.reporter, *self.vault.guards)
+        self.view.draw(lambda: self.vault.room.draw(self.vault.reporter, *self.vault.guards), *self.camera())
 
         t = self.time
         if t >= .98:
@@ -126,6 +110,4 @@ class AlarmScene:
             self.vault.ui.small.draw(1246, 31, "Space 건너뛰기", MUTED, "right")
 
     def close(self):
-        if self.target:
-            p.SDL_DestroyTexture(self.target)
-            self.target = None
+        self.view.close()

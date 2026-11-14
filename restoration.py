@@ -46,14 +46,6 @@ class Workshop(Archive):
         self.power = True
         self.pulse = 0.0
 
-    def draw_background(self):
-        super().draw_background()
-        # Keep the doorway posts and continue the room's floor through the opening.
-        left, bottom, width, height = 778, 148, 116, 79
-        self.image.clip_draw(left, 246, width, height,
-                             (left + width / 2) * SCALE, (bottom + height / 2) * SCALE,
-                             width * SCALE, height * SCALE)
-
     def trap_at(self, x, y):
         return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
 
@@ -279,11 +271,8 @@ class Restoration(Game):
         super().update(dt, horizontal, vertical)
         if not self.caught and not self.stage_complete and not self.reporter.hidden:
             if self.room.trap_at(self.reporter.x, self.reporter.y):
-                self.caught = True
-                self.close_panels()
-                self.uv_on = False
-                self.reporter.stop()
                 self.notice = "함정이 작동했다"
+                self.fail(self.notice)
             else:
                 self.notice = ""
 

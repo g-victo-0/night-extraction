@@ -41,6 +41,8 @@ class Game:
         self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
         self.uv_on = False
         self.caught = self.stage_complete = False
+        self.capturing_guard = None
+        self.capture_reason = ""
         self.complete_time = 0.0
         self.toast = ""
         self.toast_time = 0.0
@@ -109,6 +111,8 @@ class Game:
             return
         if item.name == "wall-locker":
             self.hide_in_locker()
+        elif item.name == "south-locked":
+            self.read("잠긴 남문", "자정에 잠긴 문이다. 북쪽 복원실로 갈 길을 찾아야 한다.")
         elif item.name == "north-door":
             if self.progress.north_code_found:
                 self.stage_complete = True
@@ -262,6 +266,8 @@ class Game:
         for guard in self.guards:
             guard.reset()
         self.caught, self.uv_on = False, False
+        self.capturing_guard = None
+        self.capture_reason = ""
         self.notify("서고 입구로 돌아왔다. 발견한 기록은 남아 있다.")
 
     def handle_key(self, key):
@@ -362,10 +368,7 @@ class Game:
         if not self.modal_open and not self.reporter.hidden:
             self.reporter.update(dt, horizontal, vertical, self.room)
         if self.update_guards(dt):
-            self.caught = True
-            self.close_panels()
-            self.uv_on = False
-            self.reporter.stop()
+            self.fail("경비에게 발각됐다")
             return
         target = self.room.interaction(self.reporter) if not self.modal_open and not self.reporter.hidden else None
         name = target.name if target else None
@@ -377,8 +380,19 @@ class Game:
     def update_exit_animation(self):
         self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
 
+    def fail(self, reason):
+        self.caught = True
+        self.capture_reason = reason
+        self.close_panels()
+        self.uv_on = False
+        self.reporter.stop()
+
     def update_guards(self, dt):
-        return any(guard.update(dt, self.reporter, self.room) for guard in self.guards)
+        for guard in self.guards:
+            if guard.update(dt, self.reporter, self.room):
+                self.capturing_guard = guard
+                return True
+        return False
 
     def handle_pointer(self, event):
         pass
@@ -403,6 +417,8 @@ class Game:
                  "northwest-books": "장부 정리표", "northeast-books": "UV 보관함", "southeast-books": "송금 자료철", "southwest-books": "서고 책장"}
         if item.name == "wall-locker":
             return names[item.name], "숨기"
+        if item.name == "south-locked":
+            return "잠긴 남문", "문 살펴보기"
         if item.name == "north-door":
             return names[item.name], "개방표 제시" if self.progress.north_code_found else "문 살펴보기"
         if item.name == "northwest-books" and self.progress.catalogue_read and not self.progress.bonus_record:
