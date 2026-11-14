@@ -115,6 +115,24 @@
       "source": "exec-77d9f694-9ef3-4735-869e-4500713254b5.png",
       "reference": "Previous vault floor with an arched south doorway",
       "prompt": "Preserve the room and north safe. Replace the near south arch and front-facing lamps with a flat opening and a continuous walkable corridor aligned to the stone floor."
+    },
+    {
+      "file": "maps/archive-floor.png",
+      "source": "exec-7b924fe6-9583-4462-8158-70b017b67f95.png",
+      "reference": "archive-floor.png",
+      "prompt": "Match the overhead camera with a flat south passage in the low foreground wall. For the archive retain a low locked threshold; for the gallery also align the east exit edge-on to the side wall."
+    },
+    {
+      "file": "maps/restoration-floor.png",
+      "source": "exec-1ffc311e-b346-4cc7-b74a-78cd15404c31.png",
+      "reference": "restoration-floor.png",
+      "prompt": "Match the overhead camera with a flat south passage in the low foreground wall. For the archive retain a low locked threshold; for the gallery also align the east exit edge-on to the side wall."
+    },
+    {
+      "file": "maps/gallery-floor.png",
+      "source": "exec-575f48c0-89f8-4de0-adcd-a17a85825eb5.png",
+      "reference": "exec-23d809f6-bdc3-4bbb-ad28-64c104d32574.png",
+      "prompt": "Match the overhead camera with a flat south passage in the low foreground wall. For the archive retain a low locked threshold; for the gallery also align the east exit edge-on to the side wall."
     }
   ]
 }

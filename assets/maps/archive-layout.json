@@ -6,7 +6,7 @@
   "coordinates": "bottom-left; furniture position is center-x and front floor-y",
   "floorBounds": [
     110,
-    151,
+    90,
     1562,
     790
   ],
@@ -16,10 +16,34 @@
   ],
   "fixedObstacles": [
     [
-      670,
-      61,
-      1000,
-      221
+      110,
+      90,
+      734,
+      147
+    ],
+    [
+      935,
+      90,
+      1562,
+      147
+    ],
+    [
+      110,
+      147,
+      137,
+      184
+    ],
+    [
+      1533,
+      147,
+      1562,
+      184
+    ],
+    [
+      1494,
+      750,
+      1557,
+      802
     ]
   ],
   "furniture": [
@@ -145,5 +169,19 @@
       1480,
       700
     ]
+  ],
+  "stations": [
+    {
+      "id": "south-locked",
+      "position": [
+        835,
+        90
+      ],
+      "size": [
+        180,
+        22
+      ],
+      "facing": "down"
+    }
   ]
 }
