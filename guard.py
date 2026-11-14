@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pico2d
 
-from effects import DIRECTIONS, light_fan
+from direction import DIRECTIONS, facing_for
+from effects import light_fan
 from navigation import Navigator
 from player import Reporter
 from room import SCALE
@@ -20,8 +21,8 @@ class SightGuard:
 
     def __init__(self, room, route=None):
         assets = Path(__file__).parent / "assets/sprites"
-        self.image = pico2d.load_image(str(assets / "sight-guard-motion.png"))
-        self.atlas = json.loads((assets / "sight-guard-motion.json").read_text(encoding="utf-8"))
+        self.image = pico2d.load_image(str(assets / "sight-guard-motion-8way.png"))
+        self.atlas = json.loads((assets / "sight-guard-motion-8way.json").read_text(encoding="utf-8"))
         self.navigator = Navigator(room)
         self.full_route = room.full_patrol if route is None else route
         self.route = room.patrol if route is None else route
@@ -145,14 +146,7 @@ class SightGuard:
                 self.navigator.clear((self.x, self.y), goal))
 
     def face_motion(self, dx, dy):
-        # Retain the current axis around 45 degrees instead of flickering on tiny path corrections.
-        fx, fy = DIRECTIONS[self.direction]
-        if fx and dx * fx > 0 and abs(dx) >= abs(dy) * 0.85:
-            return
-        if fy and dy * fy > 0 and abs(dy) >= abs(dx) * 0.85:
-            return
-        self.direction = (("right" if dx > 0 else "left") if abs(dx) > abs(dy)
-                          else ("up" if dy > 0 else "down"))
+        self.direction = facing_for(dx, dy, self.direction, margin=6)
 
     def update(self, dt, player, room):
         self.moving = False
@@ -261,7 +255,7 @@ class SightGuard:
     def draw_vision(self, room):
         dx, dy = DIRECTIONS[self.direction]
         color = (255, 111, 83) if self.state == "chase" else (237, 210, 133)
-        light_fan((self.x, self.y), math.atan2(dy, dx), self.HALF_ANGLE, self.RANGE, room, color, 23)
+        light_fan((self.x, self.y), math.atan2(dy, dx), self.HALF_ANGLE, self.RANGE, room, color, 60 if self.state == "chase" else 38)
 
     def draw(self):
         Reporter.draw_shadow(self)

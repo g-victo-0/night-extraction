@@ -67,21 +67,21 @@ class GuardAnimationTests(unittest.TestCase):
         guard.direction = "right"
         for dx, dy in [(10, 11), (11, 10), (10, 10.5), (10.5, 10)]:
             guard.face_motion(dx, dy)
-            self.assertEqual(guard.direction, "right")
-        guard.face_motion(3, 10)
+            self.assertEqual(guard.direction, "up-right")
+        guard.face_motion(2, 10)
         self.assertEqual(guard.direction, "up")
         guard.face_motion(-10, 1)
         self.assertEqual(guard.direction, "left")
 
     def test_atlas_rectangles_and_frame_keys_match_exported_png(self):
         assets = Path(__file__).resolve().parents[1] / "assets/sprites"
-        atlas = json.loads((assets / "sight-guard-motion.json").read_text(encoding="utf-8"))
+        atlas = json.loads((assets / "sight-guard-motion-8way.json").read_text(encoding="utf-8"))
         header = (assets / atlas["image"]).read_bytes()[:24]
         self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
         width, height = struct.unpack(">II", header[16:24])
         self.assertEqual([width, height], atlas["size"])
-        self.assertEqual(len(atlas["frames"]), 36)
-        for direction in ("down", "left", "right", "up"):
+        self.assertEqual(len(atlas["frames"]), 72)
+        for direction in ("down", "left", "right", "up", "down-left", "down-right", "up-left", "up-right"):
             expected = [f"sight_guard.idle.{direction}.0"]
             expected += [f"sight_guard.walk.{direction}.{frame}" for frame in range(8)]
             for key in expected:

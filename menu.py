@@ -25,6 +25,7 @@ CONTROLS = (
     ("R", "장착한 도구 사용"),
     ("J", "취재 수첩 열기"),
     ("Caps Lock", "찾은 지도 펼치기"),
+    ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
     ("Esc", "열린 창 닫기 · 일시정지"),
 )
 
@@ -224,8 +225,9 @@ class Application:
                 self.alarm_music.stop()
             self.alarm_playing = False
 
-    def update(self, dt, horizontal, vertical):
+    def update(self, dt, horizontal, vertical, quiet=False):
         if self.screen == "play":
+            self.game.reporter.quiet = quiet
             if hasattr(self.game, "alarm_audio"):
                 self.game.alarm_audio = self.settings.alarm_audio
             self.game.update(dt, horizontal, vertical)
@@ -285,7 +287,7 @@ class Application:
         self.heading.draw(640, title_y, heading, align="center")
         if self.screen == "controls":
             for index, (key, description) in enumerate(CONTROLS):
-                row = 485 - index * 43
+                row = 488 - index * 39
                 panel(334, row - 16, 144, 32, (30, 45, 47))
                 self.small.draw(406, row, key, ACCENT, "center")
                 self.small.draw(503, row, description)

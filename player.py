@@ -5,21 +5,24 @@ from pathlib import Path
 import pico2d
 
 from room import SCALE
+from direction import facing_for
 
 
 class Reporter:
     SPEED = 220
+    QUIET_SPEED = 0.56
 
     def __init__(self, spawn):
         assets = Path(__file__).parent / "assets/sprites"
-        self.image = pico2d.load_image(str(assets / "reporter-motion.png"))
-        self.atlas = json.loads((assets / "reporter-motion.json").read_text(encoding="utf-8"))
+        self.image = pico2d.load_image(str(assets / "reporter-motion-8way.png"))
+        self.atlas = json.loads((assets / "reporter-motion-8way.json").read_text(encoding="utf-8"))
         self.x, self.y = map(float, spawn)
         self.direction = "up"
         self.walk_distance = 0.0
         self.moving = False
         self.frame = 0
         self.speed_multiplier = 1.0
+        self.quiet = False
         self.hidden = False
 
     def update(self, dt, horizontal, vertical, room):
@@ -27,27 +30,37 @@ class Reporter:
         if length == 0:
             self.stop()
             return
-        if horizontal:
-            self.direction = "right" if horizontal > 0 else "left"
-        else:
-            self.direction = "up" if vertical > 0 else "down"
-        dx = horizontal / length * self.SPEED * self.speed_multiplier * dt
-        dy = vertical / length * self.SPEED * self.speed_multiplier * dt
-        steps = max(1, math.ceil(max(abs(dx), abs(dy)) / 6))
+        speed = self.SPEED * self.speed_multiplier * (self.QUIET_SPEED if self.quiet else 1)
+        dx, dy = horizontal / length * speed * dt, vertical / length * speed * dt
         start = self.x, self.y
-        for _ in range(steps):
-            next_x = self.x + dx / steps
-            if not room.blocks(next_x, self.y):
-                self.x = next_x
-            next_y = self.y + dy / steps
-            if not room.blocks(self.x, next_y):
-                self.y = next_y
-        if (self.x, self.y) != start:
-            self.moving = True
-            self.walk_distance += math.dist(start, (self.x, self.y))
-            self.frame = int(self.walk_distance / 24) % 4
+        destination = self.x + dx, self.y + dy
+        if room.movement_clear(start, destination):
+            self.x, self.y = destination
         else:
+            # Slide on a free axis when the diagonal crosses an obstacle.
+            next_x = self.x + dx, self.y
+            if dx and room.movement_clear((self.x, self.y), next_x):
+                self.x, self.y = next_x
+            next_y = self.x, self.y + dy
+            if dy and room.movement_clear((self.x, self.y), next_y):
+                self.x, self.y = next_y
+
+        moved_x, moved_y = self.x - start[0], self.y - start[1]
+        travelled = math.hypot(moved_x, moved_y)
+        if travelled > 0:
+            self.direction = facing_for(moved_x, moved_y)
+            self.moving = True
+            self.walk_distance += travelled
+            walk = self.atlas["animations"]["walk"]
+            stride = walk["cycleDistance"] / walk["frameCount"]
+            self.frame = int(self.walk_distance / stride) % walk["frameCount"]
+        else:
+            self.direction = facing_for(horizontal, vertical)
             self.stop()
+
+    def sprite_key(self):
+        action = "walk" if self.moving else "idle"
+        return f"reporter.{action}.{self.direction}.{self.frame if self.moving else 0}"
 
     def stop(self):
         self.moving = False
@@ -66,10 +79,7 @@ class Reporter:
 
     def draw(self):
         self.draw_shadow()
-        action = "walk" if self.moving else "idle"
-        frame = self.frame if self.moving else 0
-        name = f"reporter.{action}.{self.direction}.{frame}"
-        data = self.atlas["frames"][name]
+        data = self.atlas["frames"][self.sprite_key()]
         left, top, width, height = data["rect"]
         pivot_x, pivot_y = data["pivot"]
         self.image.clip_draw(

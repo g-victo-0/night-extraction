@@ -214,13 +214,13 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, has_uv, slot, uv_on, utility=None, boost=0):
+    def equipment(self, has_uv, slot, uv_on, utility=None, boost=0, quiet=False):
         if not has_uv:
             frame(20, 20, 184, 34)
-            self.small.draw(32, 38, "Tab 가방   J 수첩", MUTED)
+            self.small.draw(32, 38, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
             return
         frame(20, 20, 330 if utility else 190, 91)
-        self.small.draw(32, 94, "Tab 가방   J 수첩", MUTED)
+        self.small.draw(32, 94, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
         self.uv_image.draw(47, 47, 34, 28)
         label = "1  UV 켜짐" if uv_on else "1  UV 키트"

@@ -420,7 +420,7 @@ class Game:
             self.ui.noise_ripple(1240, 569, self.noise_time)
 
     def draw_equipment(self):
-        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on)
+        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on, quiet=self.reporter.quiet)
 
     def draw(self, show_guard_status=True):
         self.room.draw(self.reporter, *self.guards)

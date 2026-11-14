@@ -110,7 +110,7 @@ class Gallery(CampaignRoom):
         elif name == "gallery-map":
             self.room.map_collected = True
             self.read("감시회랑 도면", "서쪽 교대 메모, 중앙 출입문 기록, 동쪽 봉인 사본.",
-                      "Caps Lock으로 확인한다. 남쪽 순찰 경비는 가까운 발소리를 듣는다.")
+                      "Caps Lock으로 확인한다. 청각 경비 근처에서는 Shift를 누르고 이동하자.")
         elif name == "shift-log":
             self.shift_seen = True
             lines = ("교대 기준은 20:00. 이후 허가되지 않은 수레 한 대가 지나갔다.",)

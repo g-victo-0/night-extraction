@@ -4,6 +4,7 @@ import math
 
 import pico2d as p
 
+from direction import DIRECTIONS
 from game import Game
 from guard import SightGuard
 from room import Archive, SCALE
@@ -92,7 +93,7 @@ class CampaignRoom(Game):
             self.boost = 4
             self.notify("질주 · 4초간 이동 속도 증가")
         elif self.campaign.decoy:
-            dx, dy = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}[self.reporter.direction]
+            dx, dy = DIRECTIONS[self.reporter.direction]
             pos = self.reporter.x, self.reporter.y
             distance = 0
             for step in range(20, 221, 20):
@@ -115,10 +116,11 @@ class CampaignRoom(Game):
     def update_guards(self, dt):
         guard = self.hearing_guard
         player = self.reporter
+        hearing_range = 60 if player.quiet else 158
         if guard and player.moving and not player.hidden and not self.modal_open:
             position = (player.x, player.y)
             origin = (guard.x, guard.y)
-            if math.dist(origin, position) < 158 and self.room.line_clear(origin, position):
+            if math.dist(origin, position) < hearing_range and self.room.line_clear(origin, position):
                 guard.hear(position)
         return super().update_guards(dt)
 
@@ -187,7 +189,7 @@ class CampaignRoom(Game):
 
     def draw_equipment(self):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on,
-                          self.utility_label(), self.boost)
+                          self.utility_label(), self.boost, self.reporter.quiet)
 
     def draw(self, show_guard_status=True):
         super().draw(show_guard_status)

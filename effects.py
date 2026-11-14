@@ -4,9 +4,7 @@ import math
 import pico2d
 
 from room import SCALE
-
-
-DIRECTIONS = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}
+from direction import DIRECTIONS
 
 
 def light_fan(origin, angle, half_angle, distance, room, color, alpha):
@@ -15,12 +13,25 @@ def light_fan(origin, angle, half_angle, distance, room, color, alpha):
     points = [room.ray_end(origin, ray, distance) if room else
               (origin[0] + math.cos(ray) * distance, origin[1] + math.sin(ray) * distance)
               for ray in angles]
+    def vertex(point, opacity):
+        x, y = point
+        return pico2d.SDL_Vertex(pico2d.SDL_FPoint(x * SCALE, 720 - y * SCALE),
+                                 pico2d.SDL_Color(*color, opacity), pico2d.SDL_FPoint(0, 0))
+
+    # Keep the cone's collision rays and fade the color toward its edges.
+    center = vertex(origin, alpha)
+    inner = []
+    outer = []
+    for index, (x, y) in enumerate(points):
+        edge = min(index, len(points) - 1 - index, 4) / 4
+        mid = (origin[0] + (x - origin[0]) * .66, origin[1] + (y - origin[1]) * .66)
+        inner.append(vertex(mid, round(alpha * edge)))
+        outer.append(vertex((x, y), 0))
     vertices = []
-    for first, second in zip(points, points[1:]):
-        for x, y in [origin, first, second]:
-            vertices.append(pico2d.SDL_Vertex(
-                pico2d.SDL_FPoint(x * SCALE, 720 - y * SCALE),
-                pico2d.SDL_Color(*color, alpha), pico2d.SDL_FPoint(0, 0)))
+    for index in range(len(points) - 1):
+        a, b = inner[index:index + 2]
+        c, d = outer[index:index + 2]
+        vertices.extend((center, a, b, a, c, d, a, d, b))
     array = (pico2d.SDL_Vertex * len(vertices))(*vertices)
     pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_BLEND)
     pico2d.SDL_RenderGeometry(renderer, None, array, len(vertices), None, 0)

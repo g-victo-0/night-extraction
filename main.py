@@ -24,7 +24,8 @@ def main():
             keyboard = pico2d.SDL_GetKeyboardState(None)
             horizontal = keyboard[pico2d.SDL_SCANCODE_D] - keyboard[pico2d.SDL_SCANCODE_A]
             vertical = keyboard[pico2d.SDL_SCANCODE_W] - keyboard[pico2d.SDL_SCANCODE_S]
-            app.update(dt, horizontal, vertical)
+            quiet = bool(keyboard[pico2d.SDL_SCANCODE_LSHIFT] or keyboard[pico2d.SDL_SCANCODE_RSHIFT])
+            app.update(dt, horizontal, vertical, quiet=quiet)
             pico2d.clear_canvas()
             app.draw()
             pico2d.update_canvas()
