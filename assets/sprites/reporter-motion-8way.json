@@ -1,0 +1,503 @@
+{
+  "image": "reporter-motion-8way.png",
+  "size": [
+    800,
+    1280
+  ],
+  "cellSize": [
+    160,
+    160
+  ],
+  "origin": "top-left",
+  "frames": {
+    "reporter.idle.down.0": {
+      "rect": [
+        0,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down.0": {
+      "rect": [
+        160,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down.1": {
+      "rect": [
+        320,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down.2": {
+      "rect": [
+        480,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down.3": {
+      "rect": [
+        640,
+        0,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.left.0": {
+      "rect": [
+        0,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.0": {
+      "rect": [
+        160,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.1": {
+      "rect": [
+        320,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.2": {
+      "rect": [
+        480,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.left.3": {
+      "rect": [
+        640,
+        160,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.right.0": {
+      "rect": [
+        0,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.0": {
+      "rect": [
+        160,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.1": {
+      "rect": [
+        320,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.2": {
+      "rect": [
+        480,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.right.3": {
+      "rect": [
+        640,
+        320,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.up.0": {
+      "rect": [
+        0,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.0": {
+      "rect": [
+        160,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.1": {
+      "rect": [
+        320,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.2": {
+      "rect": [
+        480,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up.3": {
+      "rect": [
+        640,
+        480,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.down-right.0": {
+      "rect": [
+        0,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-right.0": {
+      "rect": [
+        160,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-right.1": {
+      "rect": [
+        320,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-right.2": {
+      "rect": [
+        480,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-right.3": {
+      "rect": [
+        640,
+        640,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.down-left.0": {
+      "rect": [
+        0,
+        800,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-left.0": {
+      "rect": [
+        160,
+        800,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-left.1": {
+      "rect": [
+        320,
+        800,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-left.2": {
+      "rect": [
+        480,
+        800,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.down-left.3": {
+      "rect": [
+        640,
+        800,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.up-right.0": {
+      "rect": [
+        0,
+        960,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-right.0": {
+      "rect": [
+        160,
+        960,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-right.1": {
+      "rect": [
+        320,
+        960,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-right.2": {
+      "rect": [
+        480,
+        960,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-right.3": {
+      "rect": [
+        640,
+        960,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.idle.up-left.0": {
+      "rect": [
+        0,
+        1120,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-left.0": {
+      "rect": [
+        160,
+        1120,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-left.1": {
+      "rect": [
+        320,
+        1120,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-left.2": {
+      "rect": [
+        480,
+        1120,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    },
+    "reporter.walk.up-left.3": {
+      "rect": [
+        640,
+        1120,
+        160,
+        160
+      ],
+      "pivot": [
+        80,
+        144
+      ]
+    }
+  },
+  "animations": {
+    "idle": {
+      "frameCount": 1
+    },
+    "walk": {
+      "frameCount": 4,
+      "cycleDistance": 86
+    }
+  }
+}
