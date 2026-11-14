@@ -13,17 +13,25 @@ NOTES = (
     "왼쪽은 꼭짓점이 셋인 표시, 오른쪽은 모서리가 없는 표시.",
     "정비 중에는 함정 전원을 차단하고 퇴실 전까지 복구하지 말 것.",
     "차단 장치는 남서쪽 수납장 안. 이쪽 바닥 통로로 접근한다.",
+    "출입증 부품은 입구 오른쪽 수납장과 왼쪽 건조대에 나눠 보관한다.",
 )
 LABELS = {
     "maintenance-note": ("입구 정비 문서", "정비 기록 읽기"),
     "intake-cabinet": ("입구 수납장", "안쪽 조사"),
     "switch": ("정비 수납장", "수납장 조사"),
     "workbench": ("중앙 작업대", "작업대 조사"),
+    "drying-bench": ("왼쪽 건조대", "건조 중인 물건 확인"),
+    "conservation-bench": ("오른쪽 보존대", "인계 기록 읽기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("감시회랑 북문", "리더 확인"),
 }
 CARD_SLOTS = ((975, 361, 90, 88), (975, 273, 90, 88))
 PIECE_SLOTS = ((724, 373, 142, 76), (724, 275, 142, 76))
+FRAGMENT_SOURCES = {"intake-cabinet": 0, "drying-bench": 1}
+FRAGMENT_CLUES = (
+    "입구 오른쪽 수납장에 사진이 붙은 윗조각을 넣어 두었다.",
+    "왼쪽 건조대에 바코드가 찍힌 아랫조각을 말려 두었다.",
+)
 
 
 def inside(point, box):
@@ -37,6 +45,14 @@ class Workshop(Archive):
         super().__init__("restoration")
         self.power = True
         self.pulse = 0.0
+
+    def draw_background(self):
+        super().draw_background()
+        # Keep the doorway posts and continue the room's floor through the opening.
+        left, bottom, width, height = 778, 148, 116, 79
+        self.image.clip_draw(left, 246, width, height,
+                             (left + width / 2) * SCALE, (bottom + height / 2) * SCALE,
+                             width * SCALE, height * SCALE)
 
     def trap_at(self, x, y):
         return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
@@ -81,19 +97,21 @@ class Restoration(Game):
         self.dials = [0, 0]
         self.dial_index = 0
         self.dial_open = False
+        self.assembly_open = False
         self.dial_message = ""
         self.dragged = None
         self.pointer = (0, 0)
         self.notice = ""
-        self.notify("입구의 정비 문서를 살펴보자.")
+        self.notify("남쪽 통로로 들어왔다. 왼쪽의 정비 문서를 살펴보자.")
 
     @property
     def modal_open(self):
-        return super().modal_open or self.dial_open
+        return super().modal_open or self.dial_open or self.assembly_open
 
     def close_panels(self):
         super().close_panels()
         self.dial_open = False
+        self.assembly_open = False
         self.dragged = None
 
     def retry(self):
@@ -105,8 +123,11 @@ class Restoration(Game):
             return "입구 정비 문서 조사"
         if self.room.power:
             return "남서쪽 정비 수납장에서 전원 차단"
+        if len(self.fragments) < 2:
+            location = "입구 오른쪽 수납장" if 0 not in self.fragments else "왼쪽 건조대"
+            return f"{location} 조사 · 출입증 {len(self.fragments)}/2"
         if not self.badge:
-            return "출입증 조각 회수 및 조립"
+            return "중앙 작업대에서 출입증 조립"
         return "북문에서 출입증 제시"
 
     def interaction_text(self, item):
@@ -115,16 +136,33 @@ class Restoration(Game):
             label = "함정 전원 차단"
         if item.name == "north-door" and self.badge:
             label = "출입증 제시"
+        if item.name in FRAGMENT_SOURCES and FRAGMENT_SOURCES[item.name] in self.fragments:
+            label = "보관 기록 다시 보기"
+        if item.name == "workbench" and len(self.fragments) == 2 and not self.badge:
+            label = "출입증 조립"
         return title, label
 
     def obtain(self, index):
-        if index not in self.fragments:
-            self.fragments.add(index)
-            half = "위쪽" if index == 0 else "아래쪽"
-            self.notify(f"출입증 {half} 조각 획득 · Tab 가방")
-            self.record(f"badge-{index}", f"출입증 {half} 조각", ("가방의 세로형 출입증 틀에 맞춰 끼운다.",))
-        else:
-            self.notify("이곳에서 가져갈 물건은 더 없다.")
+        half = "위쪽" if index == 0 else "아래쪽"
+        title = f"출입증 {half} 조각"
+        if index in self.fragments:
+            self.read(title, "이미 회수했다.", FRAGMENT_CLUES[index])
+            return
+        self.fragments.add(index)
+        next_step = ("두 조각을 모았다. 중앙 작업대에서 출입증을 조립하자."
+                     if len(self.fragments) == 2 else FRAGMENT_CLUES[1 - index])
+        self.record(f"badge-{index}", title, (FRAGMENT_CLUES[index], "중앙 작업대의 틀에 끼운다."))
+        discovery = ("수납장 봉투에서 사진이 붙은 조각을 찾았다." if index == 0
+                     else "건조대의 압지 아래에서 바코드 조각을 찾았다.")
+        self.read(title, discovery, next_step)
+
+    def fit_piece(self, index):
+        if not self.assembly_open or index not in self.fragments - self.fitted:
+            return
+        self.fitted.add(index)
+        if len(self.fitted) == 2:
+            self.badge = True
+            self.record("guard-badge", "경비 출입증", ("중앙 작업대에서 조립했다. 북문 리더에 제시한다.",))
 
     def investigate(self):
         item = self.room.interaction(self.reporter)
@@ -134,10 +172,20 @@ class Restoration(Game):
             self.switch_known = self.room.map_collected = True
             self.record("maintenance", "복원실 정비 문서", NOTES)
             self.read("복원실 정비 문서", "정비 기록과 복원실 도면을 발견했다. Caps Lock으로 도면을 펼친다.", *NOTES)
-        elif item.name == "intake-cabinet":
-            self.obtain(0)
+        elif item.name in FRAGMENT_SOURCES:
+            self.obtain(FRAGMENT_SOURCES[item.name])
+        elif item.name == "conservation-bench":
+            self.record("badge-transfer", "보존대 인계 기록", FRAGMENT_CLUES)
+            self.read("보존대 인계 기록", *FRAGMENT_CLUES, "회수 후 중앙 작업대에서 조립할 것.")
         elif item.name == "workbench":
-            self.obtain(1)
+            if self.badge:
+                self.read("중앙 작업대", "출입증 조립을 마쳤다. 북문 리더에 제시하자.")
+            elif len(self.fragments) < 2:
+                clues = [clue for i, clue in enumerate(FRAGMENT_CLUES) if i not in self.fragments]
+                self.read("중앙 작업대", "출입증의 위아래 조각을 맞추는 틀이 놓여 있다.", *clues)
+            else:
+                self.reporter.stop()
+                self.assembly_open = True
         elif item.name == "switch":
             if not self.switch_known:
                 self.read("정비 수납장", "정비 표시가 붙은 잠긴 수납장이다.", "입구에 정비 기록이 있을 것 같다.")
@@ -171,6 +219,15 @@ class Restoration(Game):
             self.dial_message = "잠금이 풀리지 않는다. 정비 기록을 확인하자."
 
     def handle_key(self, key):
+        if self.assembly_open:
+            if key == p.SDLK_ESCAPE or (key == p.SDLK_e and self.badge):
+                self.assembly_open = False
+                self.dragged = None
+            elif key == p.SDLK_e and self.dragged is None:
+                remaining = self.fragments - self.fitted
+                if remaining:
+                    self.fit_piece(min(remaining))
+            return True
         if self.dial_open:
             if key == p.SDLK_ESCAPE:
                 self.dial_open = False
@@ -202,17 +259,15 @@ class Restoration(Game):
                     self.dials[i] = (self.dials[i] + 1) % len(SYMBOLS)
             if inside(point, (x + 34, 241, 174, 40)):
                 self.check_dials()
-        if not self.bag_open or self.journal_open:
+            return
+        if not self.assembly_open:
             return
         if event.type == p.SDL_MOUSEBUTTONDOWN:
             self.dragged = next((i for i, box in enumerate(PIECE_SLOTS)
                                  if inside(point, box) and i in self.fragments - self.fitted), None)
         elif self.dragged is not None:
             if inside(point, CARD_SLOTS[self.dragged]):
-                self.fitted.add(self.dragged)
-                if len(self.fitted) == 2:
-                    self.badge = True
-                    self.record("guard-badge", "경비 출입증", ("위아래 조각을 맞췄다. 북문 리더에 제시한다.",))
+                self.fit_piece(self.dragged)
             self.dragged = None
 
     def panel_x(self, width):
@@ -241,9 +296,15 @@ class Restoration(Game):
         for l, b, r, t in self.room.layout["hazards"]:
             panel(x + l * scale, y + b * scale, (r-l) * scale, (t-b) * scale,
                   (224, 93, 61) if self.room.power else (89, 179, 148), 195)
-        for item in self.room.stations:
-            if item.name == "switch" and self.switch_known:
-                self.ui.map_label(x + item.x * scale, y + (item.y + 34) * scale, "차단기")
+        labels = {"switch": "차단기", "workbench": "조립 작업대"}
+        if 0 not in self.fragments:
+            labels["intake-cabinet"] = "입구 수납장"
+        if 1 not in self.fragments:
+            labels["drying-bench"] = "건조대"
+        for item in self.room.targets:
+            if item.name in labels:
+                self.ui.map_label(x + item.x * scale, y + (item.y + 34) * scale, labels[item.name])
+        self.ui.map_label(x + self.room.spawn[0] * scale, y + 32, "서고에서 온 길")
         panel(x + self.reporter.x * scale - 4, y + self.reporter.y * scale - 4, 8, 8, (245, 207, 123))
         self.ui.small.draw(244, 108, "붉은 띠: 작동 중인 함정" if self.room.power else "녹색 띠: 차단된 함정", MUTED)
         self.ui.small.draw(1036, 108, "금색 표시: 내 위치", align="right")
@@ -291,22 +352,17 @@ class Restoration(Game):
             for i in range(5):
                 panel(x + 16 + i * 8, y + 20, 2 + i % 2, 11, DARK)
 
-    def draw_badge_bag(self):
+    def draw_assembly(self):
         frame(152, 105, 976, 510)
-        self.ui.heading.draw(186, 568, "가방")
-        self.ui.small.draw(1094, 570, "Tab / Esc 닫기", MUTED, "right")
-        self.ui.small.draw(187, 519, "장착 칸 · 1 / 2 선택", MUTED)
-        for i, x in enumerate((187, 412)):
-            frame(x, 292, 206, 184, (43, 54, 51) if i == self.selected_slot else DARK)
-            self.ui.key(x + 14, 449, str(i + 1))
-            if i == 0 and self.progress.uv_owned:
-                self.ui.uv_image.draw(x + 103, 388, 80, 65)
-                self.ui.body.draw(x + 103, 322, "UV 키트", align="center")
-            else:
-                self.ui.small.draw(x + 103, 371, "빈 장착 칸", MUTED, "center")
+        self.ui.heading.draw(186, 568, "중앙 작업대")
+        self.ui.small.draw(1094, 570, "Esc 닫기", MUTED, "right")
+        self.ui.body.draw(187, 511, "출입증 복원")
+        self.ui.small.draw(187, 452, "사진이 붙은 조각은 위쪽 칸에 놓는다.", MUTED)
+        self.ui.small.draw(187, 417, "바코드가 찍힌 조각은 아래쪽 칸에 놓는다.", MUTED)
+        self.ui.small.draw(187, 350, "마우스로 끌어 놓거나 E를 눌러 끼운다.", LIGHT)
         panel(671, 232, 1, 289, GOLD)
         self.ui.body.draw(724, 521, "경비 출입증")
-        self.ui.small.draw(724, 479, "북문 리더에 제시한다." if self.badge else "두 조각을 오른쪽 틀로 끌어 놓는다.", MUTED)
+        self.ui.small.draw(724, 479, "북문 리더에 제시한다." if self.badge else "조각을 끼울 틀", MUTED)
         if self.badge:
             frame(975, 273, 90, 176, (45, 63, 60))
             panel(1006, 428, 28, 4, GOLD)
@@ -329,7 +385,8 @@ class Restoration(Game):
                 self.draw_piece(x, y, w, h, i)
         self.ui.small.draw(724, 227, "출입증 조립 완료" if self.badge else f"조립한 조각  {len(self.fitted)} / 2",
                            LIGHT if self.badge else MUTED)
-        self.ui.small.draw(187, 155, "R  장착한 도구 사용", MUTED)
+        if self.badge:
+            self.ui.small.draw(187, 155, "E  작업대 닫기", LIGHT)
         if self.dragged is not None:
             self.draw_piece(self.pointer[0] - 56, self.pointer[1] - 32, 112, 64, self.dragged)
 
@@ -337,10 +394,31 @@ class Restoration(Game):
         if self.dial_open:
             self.draw_dials()
             return True
-        if self.bag_open and not self.journal_open:
-            self.draw_badge_bag()
+        if self.assembly_open:
+            self.draw_assembly()
             return True
         return False
+
+    def draw(self, show_guard_status=True):
+        super().draw(show_guard_status)
+        if self.modal_open or self.caught or self.stage_complete or self.reporter.hidden:
+            return
+        if (self.toast_time <= 0 and self.reporter.y < 215
+                and abs(self.reporter.x - self.room.spawn[0]) < 100):
+            self.ui.map_label(self.room.spawn[0] * SCALE, 30, "서고에서 온 통로")
+        hints = {"maintenance-note": "정비 문서"} if not self.switch_known else {}
+        if self.switch_known:
+            if self.room.power:
+                hints["switch"] = "차단기"
+            for source, index in FRAGMENT_SOURCES.items():
+                if index not in self.fragments:
+                    hints[source] = "조사"
+            if len(self.fragments) == 2 and not self.badge:
+                hints["workbench"] = "출입증 조립"
+        for item in self.room.targets:
+            if (item.name in hints and item.name != self.focus_name
+                    and math.dist((item.x, item.y), (self.reporter.x, self.reporter.y)) < 260):
+                self.ui.map_label(item.x * SCALE, (item.y + item.height + 16) * SCALE, hints[item.name])
 
     def draw_caught(self):
         self.ui.caught(self.notice or "경비에게 발각됐다")
