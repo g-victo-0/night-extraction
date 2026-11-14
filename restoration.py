@@ -4,6 +4,7 @@ import math
 import pico2d as p
 
 from game import Game
+from map_geometry import feet_overlap
 from room import Archive, SCALE
 from ui import DARK, GOLD, LIGHT, MUTED, frame, panel
 
@@ -38,41 +39,30 @@ class Workshop(Archive):
         self.pulse = 0.0
 
     def trap_at(self, x, y):
-        return self.power and any(a < x + 13 and x - 13 < c and b < y + 9 and y - 9 < d
-                                  for a, b, c, d in self.layout["hazards"])
+        return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
 
     def draw_floor(self):
         super().draw_floor()
         for left, bottom, right, top in self.layout["hazards"]:
             x, y, w, h = (left * SCALE, bottom * SCALE, (right - left) * SCALE, (top - bottom) * SCALE)
-            panel(x, y, w, h, (16, 22, 22), 220)
+            light = (228, 102, 53) if self.power else (76, 126, 112)
+            panel(x, y, w, h, (18, 24, 24))
             if w < 12 or h < 15:
-                panel(x, y, w, h, (227, 84, 49) if self.power else (78, 145, 120), 180)
+                panel(x, y, w, h, light, 180)
                 continue
-            count = max(1, math.ceil(w / 32))
+            count = max(1, round(w / 42))
+            cell = w / count
             for i in range(count):
-                start, cell = x + w * i / count, w / count
-                light = (227, 84, 49) if self.power else (78, 145, 120)
-                panel(start + 1, y + 1, cell - 2, h - 2, (89, 85, 65))
-                panel(start + 3, y + 3, cell - 6, h - 6, (28, 32, 29))
-                for slat in range(1, 5):
-                    panel(start + cell * slat / 5, y + 6, 2, h - 12, (78, 81, 68))
-                panel(start + cell / 2 - 2, y + 4, 4, 3, light)
+                start = x + cell * i
+                panel(start + 1, y + 1, cell - 2, h - 2, (79, 78, 64))
+                panel(start + 3, y + 4, cell - 6, h - 7, (20, 25, 24))
+                for bar in range(1, 5):
+                    rail = start + cell * bar / 5
+                    panel(rail, y + 7, 3, h - 14, (68, 72, 64))
+                    panel(rail, y + 7, 1, h - 14, (108, 106, 83))
+                panel(start + 4, y + 2, 4, 2, light)
                 if self.power:
-                    panel(start + 3, y + h - 5, cell - 6, 2, light, 100 + 60 * math.sin(self.pulse * 5))
-        # The entrance paperwork and two small cabinets sit against the south side.
-        for item in self.stations:
-            x, y = item.x * SCALE, item.y * SCALE
-            if item.name == "maintenance-note":
-                panel(x - 15, y + 7, 30, 18, (116, 91, 58))
-                panel(x - 13, y + 9, 25, 17, (182, 163, 112))
-                for offset in (13, 17, 21):
-                    panel(x - 9, y + offset, 17, 1, (97, 77, 57))
-            elif item.name in ("intake-cabinet", "switch"):
-                panel(x - 34, y + 2, 68, 34, (26, 28, 25))
-                panel(x - 32, y + 6, 64, 29, (93, 77, 54))
-                panel(x - 29, y + 9, 58, 22, (57, 60, 49))
-                panel(x - 5, y + 17, 10, 3, GOLD)
+                    panel(start + 3, y + h - 5, cell - 6, 2, light, 150 + 55 * math.sin(self.pulse * 5))
 
 
 class Restoration(Game):

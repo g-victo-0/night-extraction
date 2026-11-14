@@ -8,146 +8,193 @@
   "background": "restoration-floor.png",
   "spawn": [
     835,
-    208
+    246
   ],
   "floorBounds": [
-    96,
-    161,
-    1576,
-    811
+    111,
+    153,
+    1560,
+    802
   ],
-  "furniture": [],
+  "furniture": [
+    {
+      "id": "drying-bench",
+      "position": [
+        392,
+        539
+      ],
+      "size": [
+        250,
+        95
+      ],
+      "image": "restoration-workbench.png",
+      "footprint": [
+        236,
+        58
+      ],
+      "interaction": false
+    },
+    {
+      "id": "conservation-bench",
+      "position": [
+        1288,
+        512
+      ],
+      "size": [
+        300,
+        114
+      ],
+      "image": "restoration-workbench.png",
+      "footprint": [
+        284,
+        69
+      ],
+      "interaction": false
+    }
+  ],
   "fixedObstacles": [
     [
-      175,
-      309,
-      367,
-      698
+      670,
+      153,
+      1000,
+      223
     ],
     [
-      1305,
-      309,
-      1498,
-      698
+      111,
+      750,
+      141,
+      802
     ],
     [
-      633,
-      404,
-      1044,
-      585
+      1535,
+      750,
+      1560,
+      802
     ]
   ],
   "locker": {
     "position": [
-      1074,
-      806
+      1127,
+      779
     ],
     "size": [
-      76,
-      116
+      47,
+      105
     ],
     "image": "restoration-locker.png",
     "footprint": [
-      80,
-      88
+      44,
+      21
     ]
   },
   "exit": {
     "position": [
       835,
-      815
+      806
     ],
     "size": [
-      143,
-      125
+      117,
+      135
     ],
     "image": "archive-gate.png"
   },
   "patrol": [
     [
-      320,
-      772
+      330,
+      755
     ],
     [
-      1365,
-      772
+      1340,
+      755
     ]
   ],
   "fullPatrol": [
     [
-      320,
-      772
+      330,
+      755
     ],
     [
-      1365,
-      772
+      1340,
+      755
     ]
   ],
   "hazards": [
     [
-      520,
-      302,
-      1576,
-      345
+      544,
+      394,
+      1560,
+      434
     ],
     [
-      96,
-      705,
-      1576,
-      746
+      111,
+      683,
+      1560,
+      728
     ]
   ],
   "stations": [
     {
       "id": "maintenance-note",
       "position": [
-        736,
-        276
+        706,
+        287
       ],
       "size": [
-        94,
-        35
+        116,
+        98
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        103,
+        45
       ]
     },
     {
       "id": "intake-cabinet",
       "position": [
-        1085,
-        265
+        1076,
+        287
       ],
       "size": [
-        110,
-        66
+        116,
+        98
       ],
+      "image": "restoration-cabinet.png",
       "footprint": [
-        84,
-        34
+        103,
+        45
       ]
     },
     {
       "id": "switch",
       "position": [
-        424,
-        284
+        412,
+        325
       ],
       "size": [
-        88,
-        54
+        112,
+        92
       ],
+      "image": "restoration-switch-cabinet.png",
       "footprint": [
-        84,
-        34
+        104,
+        43
       ]
     },
     {
       "id": "workbench",
       "position": [
         835,
-        407
+        470
       ],
       "size": [
-        342,
-        120
+        386,
+        147
+      ],
+      "image": "restoration-workbench.png",
+      "footprint": [
+        364,
+        88
       ]
     }
   ]

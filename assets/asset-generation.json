@@ -58,6 +58,35 @@
       "reference": "beige sight guard from night-extraction-sprites.png",
       "promptSet": "sprites/guard-generation.json",
       "preparation": "Four generated direction strips, 1 idle and 8 walking poses each. Existing artwork is alpha-cropped, proportionally size-normalized to 89-91 pixel character height, cap-centered and foot-aligned at [80,144], then packed into 160x160 cells. Front/back matching key phases are reordered to place opposite contacts half a cycle apart. Original selected strips are kept in sprites/sources. Runtime uses distance-based 8-frame walking and independent idle poses."
+    },
+    {
+      "file": "maps/restoration-floor.png",
+      "source": "exec-7b57ad2d-7447-450a-8895-266a21a93a74.png",
+      "prompt": "Match the archive's orthographic camera and stone grid in a jade restoration workshop. Replace rear shelving with flat wall paneling, remove floor plants and furniture, preserve centered doorways, and simplify the near wall."
+    },
+    {
+      "file": "props/restoration-workbench.png",
+      "source": "exec-a917e245-257e-4e56-95a1-265bee5a0501.png",
+      "prompt": "Isolated shallow top-down pixel-art workshop furniture, same south-facing view as the archive's reading desk.",
+      "preparation": "Cropped individual sprite from transparent sheet and resized to its map dimensions."
+    },
+    {
+      "file": "props/restoration-cabinet.png",
+      "source": "exec-a917e245-257e-4e56-95a1-265bee5a0501.png",
+      "prompt": "Isolated shallow top-down pixel-art workshop furniture, same south-facing view as the archive's reading desk.",
+      "preparation": "Cropped individual sprite from transparent sheet and resized to its map dimensions."
+    },
+    {
+      "file": "props/restoration-switch-cabinet.png",
+      "source": "exec-a917e245-257e-4e56-95a1-265bee5a0501.png",
+      "prompt": "Isolated shallow top-down pixel-art workshop furniture, same south-facing view as the archive's reading desk.",
+      "preparation": "Cropped individual sprite from transparent sheet and resized to its map dimensions."
+    },
+    {
+      "file": "props/restoration-locker.png",
+      "source": "exec-a917e245-257e-4e56-95a1-265bee5a0501.png",
+      "prompt": "Isolated shallow top-down pixel-art workshop furniture, same south-facing view as the archive's reading desk.",
+      "preparation": "Cropped individual sprite from transparent sheet and resized to its map dimensions."
     }
   ]
 }
