@@ -70,13 +70,16 @@ class Archive:
         self.targets = [*interactable, self.locker, self.north_door, *self.stations]
         self.obstacles.extend(footprint(data) for data in (
             self.layout["locker"], *self.layout.get("stations", [])) if "footprint" in data)
+        self.targets.sort(key=lambda item: item.y)
         self.patrol = self.layout["patrol"]
         self.full_patrol = self.layout["fullPatrol"]
 
     @staticmethod
     def load_point(name, data):
         image = pico2d.load_image(str(ASSETS / "props" / data["image"])) if "image" in data else None
-        return InteractionPoint(name, *data["position"], *data["size"], image)
+        point = InteractionPoint(name, *data["position"], *data["size"], image)
+        point.facing = data.get("facing", "up")
+        return point
 
     def draw_floor(self):
         self.draw_background()
@@ -85,15 +88,25 @@ class Archive:
         return [self.north_door, self.locker, *self.furniture, *self.stations]
 
     def interaction(self, player):
-        # Only the reachable front edge can be investigated, never the back or sides.
-        if player.direction != "up" or self.blocks(player.x, player.y):
+        if self.blocks(player.x, player.y):
             return None
         for item in self.targets:
-            if abs(player.x - item.x) <= item.width / 2 and 10 <= item.y - player.y <= 64:
-                # The path to the front must be clear of intervening furniture.
-                front = (player.x, min(item.y - 1, self.bounds[3]))
-                if self.line_clear((player.x, player.y), front):
+            if getattr(item, "enabled", True) is False:
+                continue
+            facing = getattr(item, "facing", "up")
+            if player.direction != facing:
+                continue
+            if facing == "right":
+                if (abs(player.y - item.y) <= item.height / 2
+                        and 10 <= item.x - player.x <= 64
+                        and self.line_clear((player.x, player.y), (min(item.x - 1, self.bounds[2]), player.y))):
                     return item
+            else:
+                sign = 1 if facing == "up" else -1
+                if abs(player.x - item.x) <= item.width / 2 and 10 <= sign * (item.y - player.y) <= 64:
+                    front = (player.x, max(self.bounds[1], min(item.y - sign, self.bounds[3])))
+                    if self.line_clear((player.x, player.y), front):
+                        return item
         return None
 
     def read_note(self, player):
@@ -152,14 +165,14 @@ class Archive:
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
 
-    def draw(self, reporter, guard=None):
+    def draw(self, reporter, *guards):
         self.draw_floor()
-        if guard is not None and guard.active:
-            guard.draw_vision(self)
+        for guard in guards:
+            if guard.active:
+                guard.draw_vision(self)
         # Draw north objects first. A south object then covers the actor behind it.
         actors = [] if reporter.hidden else [reporter]
-        if guard is not None and guard.active:
-            actors.append(guard)
+        actors.extend(guard for guard in guards if guard.active)
         for item in sorted([*self.scene_items(), *actors], key=lambda item: item.y, reverse=True):
             item.draw()
 

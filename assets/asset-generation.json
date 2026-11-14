@@ -87,6 +87,16 @@
       "source": "exec-a917e245-257e-4e56-95a1-265bee5a0501.png",
       "prompt": "Isolated shallow top-down pixel-art workshop furniture, same south-facing view as the archive's reading desk.",
       "preparation": "Cropped individual sprite from transparent sheet and resized to its map dimensions."
+    },
+    {
+      "file": "maps/gallery-floor.png",
+      "source": "exec-07d0898a-2a8d-4cf3-9cdb-14baabe3b410.png",
+      "prompt": "Empty orthographic crimson parquet gallery with an east wall exit and matching stone wall geometry."
+    },
+    {
+      "file": "maps/vault-floor.png",
+      "source": "exec-c99c4652-4c6d-4ef5-b7ce-6dfb96b130cc.png",
+      "prompt": "Empty orthographic blue slate vault with steel wall safe and matching room boundaries."
     }
   ]
 }

@@ -15,6 +15,7 @@ class Game:
         self.room = room if room is not None else Archive()
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
+        self.guards = [self.guard]
         self.progress = ArchiveProgress()
         self.case = LedgerCase(seed)
         self.sources_seen = set()
@@ -84,8 +85,9 @@ class Game:
 
     def hide_in_locker(self):
         position = (self.reporter.x, self.reporter.y)
-        if self.guard.active and self.guard.delay <= 0 and self.guard.can_see(self.reporter, self.room):
-            self.guard.notice_hiding(position)
+        for guard in self.guards:
+            if guard.active and guard.delay <= 0 and guard.can_see(self.reporter, self.room):
+                guard.notice_hiding(position)
         self.hide_exit = position
         self.reporter.hidden = True
         self.reporter.stop()
@@ -246,7 +248,8 @@ class Game:
         self.reporter.x, self.reporter.y = map(float, self.room.spawn)
         self.reporter.direction, self.reporter.hidden = "up", False
         self.reporter.stop()
-        self.guard.reset()
+        for guard in self.guards:
+            guard.reset()
         self.caught, self.uv_on = False, False
         self.notify("서고 입구로 돌아왔다. 발견한 기록은 남아 있다.")
 
@@ -340,13 +343,13 @@ class Game:
         self.noise_time = max(0, self.noise_time - dt)
         if self.stage_complete:
             self.complete_time += dt
-            self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
+            self.update_exit_animation()
             return
         if self.caught:
             return
         if not self.modal_open and not self.reporter.hidden:
             self.reporter.update(dt, horizontal, vertical, self.room)
-        if self.guard.update(dt, self.reporter, self.room):
+        if self.update_guards(dt):
             self.caught = True
             self.close_panels()
             self.uv_on = False
@@ -358,6 +361,15 @@ class Game:
             self.focus_name, self.focus_time = name, 0.0
         if target:
             self.focus_time = min(0.16, self.focus_time + dt)
+
+    def update_exit_animation(self):
+        self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
+
+    def update_guards(self, dt):
+        return any(guard.update(dt, self.reporter, self.room) for guard in self.guards)
+
+    def handle_pointer(self, event):
+        pass
 
     def draw_map(self):
         frame(208, 75, 864, 570)
@@ -403,14 +415,21 @@ class Game:
     def draw_modal(self):
         return False
 
+    def draw_noise(self):
+        if self.noise_time > 0:
+            self.ui.noise_ripple(1240, 569, self.noise_time)
+
+    def draw_equipment(self):
+        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on)
+
     def draw(self, show_guard_status=True):
-        self.room.draw(self.reporter, self.guard)
+        self.room.draw(self.reporter, *self.guards)
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
         if show_guard_status:
-            self.ui.guard_status(self.guard)
-        if self.noise_time > 0:
-            self.ui.noise_ripple(1240, 569, self.noise_time)
+            for guard in self.guards:
+                self.ui.guard_status(guard)
+        self.draw_noise()
         if self.reading is not None and self.toast_time > 0:
             self.ui.toast(self.toast)
         if self.stage_complete:
@@ -442,7 +461,7 @@ class Game:
             return
         self.ui.room_heading(self.room.map_collected, self.room.name)
         self.ui.objective(self.objective())
-        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on)
+        self.draw_equipment()
         if self.toast_time > 0:
             self.ui.toast(self.toast)
         if self.reporter.hidden:

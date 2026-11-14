@@ -1,0 +1,282 @@
+{
+  "name": "감시회랑",
+  "size": [
+    1672,
+    941
+  ],
+  "coordinates": "bottom-left; center-x and front floor-y",
+  "background": "gallery-floor.png",
+  "spawn": [
+    835,
+    245
+  ],
+  "floorBounds": [
+    111,
+    153,
+    1560,
+    802
+  ],
+  "fixedObstacles": [
+    [
+      670,
+      153,
+      1000,
+      221
+    ],
+    [
+      111,
+      750,
+      141,
+      802
+    ],
+    [
+      1535,
+      750,
+      1560,
+      802
+    ]
+  ],
+  "locker": {
+    "position": [
+      1050,
+      779
+    ],
+    "size": [
+      47,
+      105
+    ],
+    "image": "restoration-locker.png",
+    "footprint": [
+      44,
+      21
+    ]
+  },
+  "exit": {
+    "position": [
+      835,
+      802
+    ],
+    "size": [
+      117,
+      135
+    ],
+    "image": "archive-gate.png"
+  },
+  "patrol": [
+    [
+      285,
+      750
+    ],
+    [
+      1390,
+      750
+    ],
+    [
+      1390,
+      375
+    ],
+    [
+      285,
+      375
+    ]
+  ],
+  "fullPatrol": [
+    [
+      285,
+      750
+    ],
+    [
+      1390,
+      750
+    ],
+    [
+      1390,
+      375
+    ],
+    [
+      285,
+      375
+    ]
+  ],
+  "furniture": [
+    {
+      "id": "shift-log",
+      "position": [
+        352,
+        360
+      ],
+      "image": "bookcase.png",
+      "footprint": [
+        218,
+        53
+      ],
+      "interaction": true,
+      "width": 230
+    },
+    {
+      "id": "door-log",
+      "position": [
+        835,
+        478
+      ],
+      "image": "bookcase.png",
+      "footprint": [
+        276,
+        60
+      ],
+      "interaction": true,
+      "width": 288
+    },
+    {
+      "id": "seal-copy",
+      "position": [
+        1285,
+        430
+      ],
+      "image": "bookcase.png",
+      "footprint": [
+        212,
+        53
+      ],
+      "interaction": true,
+      "width": 224
+    },
+    {
+      "id": "shipment-ledger",
+      "position": [
+        555,
+        625
+      ],
+      "image": "reading-desk.png",
+      "footprint": [
+        228,
+        61
+      ],
+      "interaction": true,
+      "width": 240
+    },
+    {
+      "id": "star-drawer",
+      "position": [
+        1135,
+        594
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        112,
+        40
+      ],
+      "interaction": true,
+      "width": 124
+    },
+    {
+      "id": "supplies",
+      "position": [
+        1160,
+        269
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        104,
+        40
+      ],
+      "interaction": true,
+      "width": 116
+    },
+    {
+      "id": "gallery-map",
+      "position": [
+        544,
+        270
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        104,
+        40
+      ],
+      "interaction": true,
+      "width": 116
+    }
+  ],
+  "stations": [
+    {
+      "id": "bell",
+      "position": [
+        1405,
+        629
+      ],
+      "size": [
+        56,
+        55
+      ],
+      "image": "restoration-switch-cabinet.png",
+      "footprint": [
+        49,
+        24
+      ]
+    },
+    {
+      "id": "emergency-key",
+      "position": [
+        835,
+        438
+      ],
+      "size": [
+        92,
+        38
+      ]
+    },
+    {
+      "id": "escape-door",
+      "position": [
+        1563,
+        474
+      ],
+      "size": [
+        40,
+        111
+      ],
+      "facing": "right"
+    }
+  ],
+  "hearingPatrol": [
+    [
+      1390,
+      327
+    ],
+    [
+      1010,
+      330
+    ],
+    [
+      1010,
+      407
+    ],
+    [
+      1390,
+      407
+    ]
+  ],
+  "reservePatrol": [
+    [
+      1310,
+      748
+    ],
+    [
+      290,
+      748
+    ],
+    [
+      290,
+      552
+    ],
+    [
+      1310,
+      552
+    ]
+  ],
+  "returnSpawn": [
+    835,
+    759
+  ]
+}

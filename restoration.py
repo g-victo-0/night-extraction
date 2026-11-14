@@ -427,5 +427,5 @@ class Restoration(Game):
         frame(300, 223, 680, 274)
         self.ui.heading.draw(640, 431, "복원실을 통과했다", align="center")
         self.ui.body.draw(640, 370, "출입증 확인 · 감시회랑 북문 개방", align="center")
-        self.ui.small.draw(640, 322, "감시회랑은 후속 개발 구역입니다.", MUTED, "center")
-        self.ui.small.draw(640, 266, "Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 322, "북문 너머로 감시회랑이 이어진다.", MUTED, "center")
+        self.ui.small.draw(640, 266, "E  감시회랑 진입     Esc  타이틀로", MUTED, "center")

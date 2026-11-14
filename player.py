@@ -19,6 +19,7 @@ class Reporter:
         self.walk_distance = 0.0
         self.moving = False
         self.frame = 0
+        self.speed_multiplier = 1.0
         self.hidden = False
 
     def update(self, dt, horizontal, vertical, room):
@@ -30,8 +31,8 @@ class Reporter:
             self.direction = "right" if horizontal > 0 else "left"
         else:
             self.direction = "up" if vertical > 0 else "down"
-        dx = horizontal / length * self.SPEED * dt
-        dy = vertical / length * self.SPEED * dt
+        dx = horizontal / length * self.SPEED * self.speed_multiplier * dt
+        dy = vertical / length * self.SPEED * self.speed_multiplier * dt
         steps = max(1, math.ceil(max(abs(dx), abs(dy)) / 6))
         start = self.x, self.y
         for _ in range(steps):

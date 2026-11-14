@@ -214,19 +214,24 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, has_uv, slot, uv_on):
+    def equipment(self, has_uv, slot, uv_on, utility=None, boost=0):
         if not has_uv:
             frame(20, 20, 184, 34)
             self.small.draw(32, 38, "Tab 가방   J 수첩", MUTED)
             return
-        frame(20, 20, 190, 91)
+        frame(20, 20, 330 if utility else 190, 91)
         self.small.draw(32, 94, "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
         self.uv_image.draw(47, 47, 34, 28)
         label = "1  UV 켜짐" if uv_on else "1  UV 키트"
         self.small.draw(73, 49, label, (193, 170, 234) if slot == 0 else MUTED)
-        if slot == 1:
-            self.small.draw(222, 49, "2  빈 칸", MUTED)
+        if utility:
+            panel(201, 36, 1, 31, GOLD)
+            self.small.draw(218, 49, "2  " + utility, LIGHT if slot == 1 else MUTED)
+        elif slot == 1:
+            self.small.draw(132, 49, "2  빈 칸", MUTED)
+        if boost:
+            panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
 
     def guard_status(self, guard):
         if not guard.active or (guard.state == "patrol" and guard.suspicion < 0.05):
@@ -273,7 +278,7 @@ class Interface:
             self.body.draw(500, 462 - offset, line)
         self.small.draw(206, 110, "발견한 정보는 남아 있다. 경비 순찰은 멈추지 않는다.", MUTED)
 
-    def bag(self, has_uv, selected):
+    def bag(self, has_uv, selected, utility=None):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
         self.small.draw(916, 554, "Tab / Esc 닫기", MUTED, "right")
@@ -287,7 +292,7 @@ class Interface:
                 self.uv_image.draw(x + 129, 362, 106, 87)
                 self.body.draw(x + 129, 284, "UV 키트", align="center")
             else:
-                self.small.draw(x + 129, 354, "빈 장착 칸", MUTED, "center")
+                self.small.draw(x + 129, 354, utility if slot == 1 and utility else "빈 장착 칸", MUTED, "center")
         self.small.draw(364, 190, "R  선택한 도구 사용 · UV는 소모되지 않는다.")
 
     def book_puzzle(self, case, view, selected, transfer, reason, message, actor_x, seen, bank_recorded, uv_on):

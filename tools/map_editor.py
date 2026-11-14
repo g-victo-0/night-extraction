@@ -13,7 +13,7 @@ sys.path.insert(0, str(PROJECT))
 from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, footprint, object_size
 
 ROOT = PROJECT / "assets"
-ROOMS = {"서고": "archive", "복원실": "restoration"}
+ROOMS = {"서고": "archive", "복원실": "restoration", "감시회랑": "gallery", "기밀문서고": "vault"}
 LAYERS = {
     "floorBounds": ("이동 경계", "#b6e0bd"),
     "fixedObstacles": ("벽 / 가구 충돌", "#f1a476"),
@@ -23,14 +23,18 @@ LAYERS = {
     "locker": ("사물함", "#86d3ea"),
     "exit": ("북문", "#86d3ea"),
     "spawn": ("입구", "#9bdc99"),
+    "returnSpawn": ("귀환 지점", "#9bdc99"),
+    "hearingPatrol": ("청각 경비 순찰", "#87c1e7"),
+    "reservePatrol": ("증원 순찰", "#ed9688"),
     "patrol": ("초기 순찰", "#f0d084"),
     "fullPatrol": ("전체 순찰", "#c6a1f0"),
 }
 LAYER_KEYS = {label: key for key, (label, _) in LAYERS.items()}
 RECTS = {"floorBounds", "fixedObstacles", "hazards"}
 OBJECTS = ("exit", "locker", "furniture", "stations")
-SINGLE = {"floorBounds", "spawn", "locker", "exit"}
-APPENDABLE = ("fixedObstacles", "hazards", "patrol", "fullPatrol")
+SINGLE = {"floorBounds", "spawn", "returnSpawn", "locker", "exit"}
+PATROLS = ("patrol", "fullPatrol", "hearingPatrol", "reservePatrol")
+APPENDABLE = ("fixedObstacles", "hazards", *PATROLS)
 
 
 class Editor:
@@ -89,7 +93,7 @@ class Editor:
 
     def entries(self, key):
         if key in SINGLE:
-            return [self.data[key]]
+            return [self.data[key]] if key in self.data else []
         return self.data.get(key, [])
 
     def coords(self, key, index):
@@ -196,6 +200,9 @@ class Editor:
         if key not in APPENDABLE:
             self.status.set("새로 추가할 수 있는 레이어: 충돌 · 함정 · 순찰")
             return
+        if key in PATROLS and key not in self.data:
+            self.status.set("이 구역에서 사용하지 않는 순찰 레이어입니다.")
+            return
         items = self.data.setdefault(key, [])
         items.append([768, 430, 904, 490] if key in RECTS else [836, 460])
         self.changed()
@@ -205,7 +212,7 @@ class Editor:
         if not self.selected:
             return
         key, index = self.selected
-        if key not in APPENDABLE or (key in ("patrol", "fullPatrol") and len(self.entries(key)) <= 2):
+        if key not in APPENDABLE or (key in PATROLS and len(self.entries(key)) <= 2):
             self.status.set("기본 개체와 순찰점 두 개는 유지해야 합니다.")
             return
         del self.data[key][index]
@@ -221,7 +228,7 @@ class Editor:
         if right - left < 40 or top - bottom < 40:
             messagebox.showwarning("이동 경계", "이동 경계의 폭과 높이는 각각 40 이상이어야 합니다.")
             return
-        for key in ("spawn", "patrol", "fullPatrol"):
+        for key in ("spawn", "returnSpawn", *PATROLS):
             if any(not (left + FOOT_HALF_WIDTH <= x <= right - FOOT_HALF_WIDTH
                         and bottom + FOOT_HALF_DEPTH <= y <= top - FOOT_HALF_DEPTH)
                    for x, y in self.entries(key)):
@@ -274,7 +281,7 @@ class Editor:
         canvas = self.canvas
         color = LAYERS[key][1]
         entries = self.entries(key)
-        if key in ("patrol", "fullPatrol") and len(entries) > 1:
+        if key in PATROLS and len(entries) > 1:
             path = [v for point in [*entries, entries[0]] for v in self.screen(*point)]
             canvas.create_line(*path, fill=color, dash=(5, 5), width=2 if active else 1)
         for i, _ in enumerate(entries):

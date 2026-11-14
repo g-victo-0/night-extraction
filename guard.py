@@ -18,13 +18,13 @@ class SightGuard:
     ROUTE_STALL_LIMIT = 1.5
     REPATH_INTERVAL = 0.18
 
-    def __init__(self, room):
+    def __init__(self, room, route=None):
         assets = Path(__file__).parent / "assets/sprites"
         self.image = pico2d.load_image(str(assets / "sight-guard-motion.png"))
         self.atlas = json.loads((assets / "sight-guard-motion.json").read_text(encoding="utf-8"))
         self.navigator = Navigator(room)
-        self.full_route = room.full_patrol
-        self.route = room.patrol
+        self.full_route = room.full_patrol if route is None else route
+        self.route = room.patrol if route is None else route
         self.active = True
         self.full_duty = False
         self.reset()
@@ -36,6 +36,7 @@ class SightGuard:
         self.suspicion = self.lost_time = self.search_time = 0.0
         self.search_stall = self.route_stall = self.locker_stall = 0.0
         self.patrol_resume = None
+        self.inspection_target = None
         self.path, self.path_goal = [], None
         self.repath = 0.0
         self.distance = 0.0
@@ -65,6 +66,13 @@ class SightGuard:
             self.begin_search(position)
             self.delay = 1.0
             self.moving = False
+
+    def hear(self, position):
+        if self.state == "search" and self.search_time == 0:
+            self.last_seen = position
+        elif self.state in ("patrol", "return"):
+            self.remember_patrol()
+            self.begin_search(position)
 
     def remember_patrol(self):
         if self.state == "patrol":
@@ -240,6 +248,9 @@ class SightGuard:
                 self.path_goal = None
 
     def patrol(self, dt):
+        if self.inspection_target is not None:
+            self.move_to(self.inspection_target, 95, dt)
+            return
         arrived = self.move_to(self.route[self.route_index], 95, dt)
         self.route_stall = 0.0 if self.moving else self.route_stall + dt
         if arrived or self.route_stall >= self.ROUTE_STALL_LIMIT:

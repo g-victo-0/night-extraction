@@ -1,0 +1,236 @@
+{
+  "name": "기밀문서고",
+  "size": [
+    1672,
+    941
+  ],
+  "coordinates": "bottom-left; center-x and front floor-y",
+  "background": "vault-floor.png",
+  "spawn": [
+    835,
+    245
+  ],
+  "floorBounds": [
+    111,
+    153,
+    1560,
+    802
+  ],
+  "fixedObstacles": [
+    [
+      670,
+      153,
+      1000,
+      221
+    ],
+    [
+      111,
+      750,
+      141,
+      802
+    ],
+    [
+      1535,
+      750,
+      1560,
+      802
+    ]
+  ],
+  "locker": {
+    "position": [
+      1050,
+      779
+    ],
+    "size": [
+      47,
+      105
+    ],
+    "image": "restoration-locker.png",
+    "footprint": [
+      44,
+      21
+    ]
+  },
+  "exit": {
+    "position": [
+      835,
+      797
+    ],
+    "size": [
+      125,
+      120
+    ]
+  },
+  "patrol": [
+    [
+      300,
+      740
+    ],
+    [
+      1375,
+      740
+    ],
+    [
+      1375,
+      413
+    ],
+    [
+      300,
+      413
+    ]
+  ],
+  "fullPatrol": [
+    [
+      300,
+      740
+    ],
+    [
+      1375,
+      740
+    ],
+    [
+      1375,
+      413
+    ],
+    [
+      300,
+      413
+    ]
+  ],
+  "furniture": [
+    {
+      "id": "uv-mark",
+      "position": [
+        375,
+        340
+      ],
+      "image": "restoration-switch-cabinet.png",
+      "footprint": [
+        133,
+        49
+      ],
+      "interaction": true,
+      "width": 145
+    },
+    {
+      "id": "vault-map",
+      "position": [
+        616,
+        281
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        104,
+        39
+      ],
+      "interaction": true,
+      "width": 116
+    },
+    {
+      "id": "lockbox",
+      "position": [
+        1245,
+        731
+      ],
+      "image": "restoration-switch-cabinet.png",
+      "footprint": [
+        118,
+        45
+      ],
+      "interaction": true,
+      "width": 130
+    },
+    {
+      "id": "file-west",
+      "position": [
+        465,
+        573
+      ],
+      "image": "bookcase.png",
+      "footprint": [
+        233,
+        58
+      ],
+      "interaction": false,
+      "width": 245
+    },
+    {
+      "id": "file-east",
+      "position": [
+        1165,
+        525
+      ],
+      "image": "bookcase.png",
+      "footprint": [
+        252,
+        58
+      ],
+      "interaction": false,
+      "width": 264
+    },
+    {
+      "id": "file-middle",
+      "position": [
+        835,
+        430
+      ],
+      "image": "reading-desk.png",
+      "footprint": [
+        243,
+        59
+      ],
+      "interaction": false,
+      "width": 255
+    },
+    {
+      "id": "vault-bonus",
+      "position": [
+        1390,
+        355
+      ],
+      "image": "restoration-cabinet.png",
+      "footprint": [
+        103,
+        40
+      ],
+      "interaction": true,
+      "width": 115
+    }
+  ],
+  "stations": [
+    {
+      "id": "south-passage",
+      "position": [
+        835,
+        226
+      ],
+      "size": [
+        134,
+        42
+      ],
+      "facing": "down"
+    }
+  ],
+  "reservePatrol": [
+    [
+      1425,
+      739
+    ],
+    [
+      1425,
+      573
+    ],
+    [
+      1000,
+      624
+    ],
+    [
+      670,
+      650
+    ],
+    [
+      300,
+      665
+    ]
+  ]
+}
