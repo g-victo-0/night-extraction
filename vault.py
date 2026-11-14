@@ -1,8 +1,10 @@
 """Sealed records vault. Documents and the escape key come from different places."""
+import math
 import random
 
 import pico2d as p
 
+from alarm_scene import AlarmScene
 from campaign_clues import SYMBOLS
 from campaign_room import CampaignRoom
 from ui import DARK, LIGHT, MUTED, frame, panel
@@ -24,9 +26,40 @@ class Vault(CampaignRoom):
         super().__init__(previous, "vault", previous.campaign)
         self.code = random.sample(range(len(SYMBOLS)), 3)
         self.known = False
+        self.safe_open = False
         self.entered = [0, 0, 0]
         self.position = 0
+        self.intro = None
         self.notify("금고와 떨어진 곳에 봉인 단서가 남아 있다.")
+
+    @property
+    def modal_open(self):
+        return bool(self.intro or super().modal_open)
+
+    def finish_intro(self):
+        self.intro.close()
+        self.intro = None
+        for guard in self.guards:
+            guard.delay = .45
+            guard.path_goal = None
+            guard.moving = False
+        self.reporter.direction = "down"
+        message = "남쪽 통로로 돌아가자." if self.campaign.key_hint else "북동쪽 수납장의 근무일지를 확인하자."
+        self.notify(message)
+
+    def update(self, dt, horizontal, vertical):
+        if self.intro is None:
+            super().update(dt, horizontal, vertical)
+            return
+        self.alarm_time += dt
+        if self.intro.update(dt):
+            self.finish_intro()
+
+    def draw(self, show_guard_status=True):
+        if self.intro is None:
+            super().draw(show_guard_status)
+        else:
+            self.intro.draw()
 
     def reenter(self):
         self.stage_complete = self.caught = False
@@ -36,11 +69,15 @@ class Vault(CampaignRoom):
     def objective(self):
         if self.campaign.documents:
             return "남쪽 통로로 감시회랑 귀환" if self.campaign.key_hint else "북동쪽 수납장에서 근무일지 확인"
+        if self.safe_open:
+            return "북쪽 금고에서 기밀문서 회수"
         return "북쪽 금고의 봉인 해제" if self.known else "남서쪽 정비함의 UV 단서 확인"
 
     def interaction_text(self, item):
         if item.name == "north-door" and self.campaign.documents:
             return "기밀 금고", "금고 확인"
+        if item.name == "north-door" and self.safe_open:
+            return "열린 금고", "기밀문서 회수"
         return LABELS[item.name]
 
     def reveal_mark(self):
@@ -50,6 +87,13 @@ class Vault(CampaignRoom):
         self.read("UV로 드러난 표식", code, "왼쪽부터 차례로 금고에 입력한다.", kind="vault-mark")
 
     def handle_key(self, key):
+        if self.intro is not None:
+            if key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
+                remaining = self.intro.DURATION - self.intro.time
+                self.intro.update(remaining, play_audio=False)
+                self.alarm_time += remaining
+                self.finish_intro()
+            return True
         if self.reading_kind == "vault-mark" and not (self.journal_open or self.bag_open) and key == p.SDLK_r:
             self.use_item()
             return True
@@ -90,10 +134,12 @@ class Vault(CampaignRoom):
         elif name == "north-door":
             if self.campaign.documents:
                 self.read("기밀 금고", "기밀문서는 이미 확보했다.")
+            elif self.safe_open:
+                self.take_documents()
             elif not self.known:
                 self.read("기밀 금고", "세 자리의 봉인 표식이 필요하다.", "정비함의 단서를 확인하자.")
             else:
-                self.open_special("vault", "A/D 자리 선택 · W/S 표식 변경 · E 확인")
+                self.open_special("vault", "세 표식의 순서를 맞춘다.")
         elif name == "south-passage":
             if self.campaign.documents:
                 self.complete("gallery-return")
@@ -111,25 +157,78 @@ class Vault(CampaignRoom):
                 self.prompt = "봉인이 풀리지 않는다. 수첩의 표식 순서를 확인하자."
                 return
             self.special = None
+            self.safe_open = True
             self.uv_on = False
-            self.campaign.documents = self.campaign.alarm = True
-            self.record("documents", "기밀문서 원본", ("기부금이 흘러간 계좌와 실제 지시자의 서명이 남아 있다.",))
-            self.reinforcement()
-            self.notify("기밀문서 확보 · 남쪽 통로로 돌아가자.")
+            self.notify("봉인이 풀렸다 · E로 기밀문서 회수")
+
+    def take_documents(self):
+        self.reporter.stop()
+        self.campaign.documents = self.campaign.alarm = True
+        self.record("documents", "기밀문서 원본", ("기부금이 흘러간 계좌와 실제 지시자의 서명이 남아 있다.",))
+        self.reinforcement()
+        self.intro = AlarmScene(self)
+
+    def dial_layout(self):
+        x = 24 if self.reporter.x > 835 else 746
+        return x, [(x + 34 + i * 151, 310, 140, 98) for i in range(3)]
+
+    def handle_pointer(self, event):
+        if self.special != "vault" or event.type != p.SDL_MOUSEBUTTONDOWN:
+            return
+        x, boxes = self.dial_layout()
+        point = event.x, 719 - event.y
+        for i, (left, bottom, width, height) in enumerate(boxes):
+            if left <= point[0] < left + width and bottom <= point[1] < bottom + height:
+                if event.button in (p.SDL_BUTTON_LEFT, p.SDL_BUTTON_RIGHT):
+                    self.position = i
+                    self.special_key(p.SDLK_w if event.button == p.SDL_BUTTON_LEFT else p.SDLK_s)
+                return
+        if event.button == p.SDL_BUTTON_LEFT and x + 32 <= point[0] < x + 158 and 237 <= point[1] < 275:
+            self.special_key(p.SDLK_e)
+
+    @staticmethod
+    def draw_symbol(cx, cy, index):
+        def ellipse(rx, ry, dx=0, start=0, end=math.tau):
+            return [(cx + dx + rx * math.cos(start + (end-start) * i / 24),
+                     cy + ry * math.sin(start + (end-start) * i / 24)) for i in range(25)]
+        if index == 0:
+            outer = ellipse(15, 17, 0, .91, 5.38)
+            inner = [(cx + 11 * math.cos(t), cy + 15 * math.sin(t))
+                     for t in [5.25 - 3.85 * i / 24 for i in range(25)]]
+            outlines = [outer + inner + [outer[0]]]
+        elif index == 1:
+            outlines = [ellipse(20, 10), ellipse(6, 6)]
+        elif index == 2:
+            outlines = [ellipse(7, 7, -10), [(cx-3,cy),(cx+19,cy),(cx+19,cy-8)],
+                        [(cx+12,cy),(cx+12,cy-6)]]
+        else:
+            star = [(cx + (17 if i % 2 == 0 else 7) * math.sin(i * math.pi / 5),
+                     cy + (17 if i % 2 == 0 else 7) * math.cos(i * math.pi / 5)) for i in range(11)]
+            outlines = [star]
+        renderer = p.clear_canvas.__globals__["renderer"]
+        p.SDL_SetRenderDrawColor(renderer, 231, 193, 122, 255)
+        for line in outlines:
+            for offset in (0, 1):
+                vertices = (p.SDL_Point * len(line))(
+                    *(p.SDL_Point(round(px)+offset, 720-round(py)) for px, py in line))
+                p.SDL_RenderDrawLines(renderer, vertices, len(vertices))
 
     def draw_modal(self):
         if self.special != "vault":
             return super().draw_modal()
-        x = 24 if self.reporter.x > 835 else 746
-        frame(x, 216, 510, 311)
+        x, boxes = self.dial_layout()
+        frame(x, 201, 510, 331)
         self.ui.heading.draw(x + 32, 489, "기밀 금고")
         self.ui.small.draw(x + 478, 488, "J 수첩 / Esc 닫기", MUTED, "right")
         self.ui.small.draw(x + 32, 443, "정비함에서 확인한 세 표식을 입력한다.", MUTED)
-        for i, code in enumerate(self.entered):
-            left = x + 34 + i * 151
-            frame(left, 316, 140, 88, (51, 57, 49) if i == self.position else DARK)
-            self.ui.body.draw(left + 70, 360, SYMBOLS[code], LIGHT, "center")
-        self.ui.small.draw(x + 32, 265, self.prompt, MUTED)
+        for i, (left, bottom, width, height) in enumerate(boxes):
+            frame(left, bottom, width, height, (51, 57, 49) if i == self.position else DARK)
+            self.draw_symbol(left + 70, bottom + 61, self.entered[i])
+            self.ui.small.draw(left + 70, bottom + 21, SYMBOLS[self.entered[i]], LIGHT, "center")
+        frame(x + 32, 237, 126, 38)
+        self.ui.small.draw(x + 95, 256, "E 봉인 해제", LIGHT, "center")
+        self.ui.small.draw(x + 174, 256, self.prompt, MUTED)
+        self.ui.small.draw(x + 32, 218, "A/D 자리 선택 · W/S 또는 클릭으로 변경", MUTED)
         return True
 
     def map_labels(self):
