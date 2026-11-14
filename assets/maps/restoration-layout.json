@@ -1,0 +1,154 @@
+{
+  "size": [
+    1672,
+    941
+  ],
+  "coordinates": "bottom-left; furniture position is center-x and front floor-y",
+  "name": "복원실",
+  "background": "restoration-floor.png",
+  "spawn": [
+    835,
+    208
+  ],
+  "floorBounds": [
+    96,
+    161,
+    1576,
+    811
+  ],
+  "furniture": [],
+  "fixedObstacles": [
+    [
+      175,
+      309,
+      367,
+      698
+    ],
+    [
+      1305,
+      309,
+      1498,
+      698
+    ],
+    [
+      633,
+      404,
+      1044,
+      585
+    ]
+  ],
+  "locker": {
+    "position": [
+      1074,
+      806
+    ],
+    "size": [
+      76,
+      116
+    ],
+    "image": "restoration-locker.png",
+    "footprint": [
+      80,
+      88
+    ]
+  },
+  "exit": {
+    "position": [
+      835,
+      815
+    ],
+    "size": [
+      143,
+      125
+    ],
+    "image": "archive-gate.png"
+  },
+  "patrol": [
+    [
+      320,
+      772
+    ],
+    [
+      1365,
+      772
+    ]
+  ],
+  "fullPatrol": [
+    [
+      320,
+      772
+    ],
+    [
+      1365,
+      772
+    ]
+  ],
+  "hazards": [
+    [
+      520,
+      302,
+      1576,
+      345
+    ],
+    [
+      96,
+      705,
+      1576,
+      746
+    ]
+  ],
+  "stations": [
+    {
+      "id": "maintenance-note",
+      "position": [
+        736,
+        276
+      ],
+      "size": [
+        94,
+        35
+      ]
+    },
+    {
+      "id": "intake-cabinet",
+      "position": [
+        1085,
+        265
+      ],
+      "size": [
+        110,
+        66
+      ],
+      "footprint": [
+        84,
+        34
+      ]
+    },
+    {
+      "id": "switch",
+      "position": [
+        424,
+        284
+      ],
+      "size": [
+        88,
+        54
+      ],
+      "footprint": [
+        84,
+        34
+      ]
+    },
+    {
+      "id": "workbench",
+      "position": [
+        835,
+        407
+      ],
+      "size": [
+        342,
+        120
+      ]
+    }
+  ]
+}

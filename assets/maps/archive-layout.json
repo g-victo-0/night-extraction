@@ -20,12 +20,6 @@
       61,
       1000,
       221
-    ],
-    [
-      138,
-      748,
-      203,
-      873
     ]
   ],
   "furniture": [
@@ -95,5 +89,61 @@
       ]
     }
   ],
-  "mapShelf": "southwest-books"
+  "mapShelf": "southwest-books",
+  "background": "archive-floor.png",
+  "name": "서고",
+  "locker": {
+    "position": [
+      170,
+      748
+    ],
+    "size": [
+      65,
+      112
+    ],
+    "footprint": [
+      65,
+      125
+    ],
+    "footprintOffset": 0.5
+  },
+  "exit": {
+    "position": [
+      835,
+      795
+    ],
+    "size": [
+      130,
+      145
+    ],
+    "image": "archive-gate.png"
+  },
+  "patrol": [
+    [
+      640,
+      700
+    ],
+    [
+      1040,
+      700
+    ]
+  ],
+  "fullPatrol": [
+    [
+      200,
+      700
+    ],
+    [
+      200,
+      380
+    ],
+    [
+      1480,
+      380
+    ],
+    [
+      1480,
+      700
+    ]
+  ]
 }

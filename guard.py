@@ -19,8 +19,8 @@ class SightGuard:
         self.image = pico2d.load_image(str(assets / "sight-guard-motion.png"))
         self.atlas = json.loads((assets / "sight-guard-motion.json").read_text(encoding="utf-8"))
         self.navigator = Navigator(room)
-        self.full_route = [(200, 700), (200, 380), (1480, 380), (1480, 700)]
-        self.route = [(640, 700), (1040, 700)]
+        self.full_route = room.full_patrol
+        self.route = room.patrol
         self.active = True
         self.full_duty = False
         self.reset()

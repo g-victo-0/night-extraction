@@ -8,6 +8,7 @@ import pico2d
 WIDTH = 1672
 HEIGHT = 941
 SCALE = 1280 / WIDTH
+ASSETS = Path(__file__).parent / "assets"
 
 
 class Furniture:
@@ -42,13 +43,13 @@ class InteractionPoint:
 
 
 class Archive:
-    def __init__(self):
-        assets = Path(__file__).parent / "assets"
-        image_path = assets / "maps/archive-floor.png"
-        self.image = pico2d.load_image(str(image_path))
-        self.layout = json.loads((assets / "maps/archive-layout.json").read_text(encoding="utf-8"))
+    def __init__(self, layout_name="archive", layout=None):
+        self.layout = layout if layout is not None else json.loads(
+            (ASSETS / "maps" / f"{layout_name}-layout.json").read_text(encoding="utf-8"))
+        self.image = pico2d.load_image(str(ASSETS / "maps" / self.layout["background"]))
+        self.name = self.layout["name"]
         self.spawn = self.layout["spawn"]
-        self.map_shelf = self.layout["mapShelf"]
+        self.map_shelf = self.layout.get("mapShelf")
         self.map_clue_found = False
         self.map_collected = False
         self.searched_shelves = set()
@@ -58,14 +59,32 @@ class Archive:
         for data in self.layout["furniture"]:
             filename = data["image"]
             if filename not in images:
-                images[filename] = pico2d.load_image(str(assets / "props" / filename))
+                images[filename] = pico2d.load_image(str(ASSETS / "props" / filename))
             self.furniture.append(Furniture(data, images[filename]))
         self.obstacles = self.layout["fixedObstacles"] + [item.bounds for item in self.furniture]
-        self.locker = InteractionPoint("wall-locker", 170, 748, 65, 112)
-        gate_path = assets / "props/archive-gate.png"
-        gate = pico2d.load_image(str(gate_path)) if gate_path.exists() else None
-        self.north_door = InteractionPoint("north-door", 835, 795, 130, 145, gate)
-        self.targets = self.furniture + [self.locker, self.north_door]
+        self.locker = self.load_point("wall-locker", self.layout["locker"])
+        self.north_door = self.load_point("north-door", self.layout["exit"])
+        self.stations = [self.load_point(data["id"], data) for data in self.layout.get("stations", [])]
+        self.targets = [*self.furniture, self.locker, self.north_door, *self.stations]
+        for data in [self.layout["locker"], *self.layout.get("stations", [])]:
+            if "footprint" in data:
+                x, y = data["position"]
+                x += data.get("footprintOffset", 0)
+                width, depth = data["footprint"]
+                self.obstacles.append((x - width / 2, y, x + width / 2, y + depth))
+        self.patrol = self.layout["patrol"]
+        self.full_patrol = self.layout["fullPatrol"]
+
+    @staticmethod
+    def load_point(name, data):
+        image = pico2d.load_image(str(ASSETS / "props" / data["image"])) if "image" in data else None
+        return InteractionPoint(name, *data["position"], *data["size"], image)
+
+    def draw_floor(self):
+        self.draw_background()
+
+    def scene_items(self):
+        return [self.north_door, self.locker, *self.furniture, *self.stations]
 
     def interaction(self, player):
         # Only the reachable front edge can be investigated, never the back or sides.
@@ -130,19 +149,18 @@ class Archive:
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
 
     def draw(self, reporter, guard=None):
-        self.draw_background()
+        self.draw_floor()
         if guard is not None and guard.active:
             guard.draw_vision(self)
         # Draw north objects first. A south object then covers the actor behind it.
         actors = [] if reporter.hidden else [reporter]
         if guard is not None and guard.active:
             actors.append(guard)
-        for item in sorted([self.north_door, *self.furniture, *actors], key=lambda item: item.y, reverse=True):
+        for item in sorted([*self.scene_items(), *actors], key=lambda item: item.y, reverse=True):
             item.draw()
 
     def draw_overview(self, offset_x, offset_y, width):
         scale = width / WIDTH
         self.image.draw(offset_x + width / 2, offset_y + HEIGHT * scale / 2, width, HEIGHT * scale)
-        for item in sorted(self.furniture, key=lambda item: item.y, reverse=True):
+        for item in sorted(self.scene_items(), key=lambda item: item.y, reverse=True):
             item.draw(scale, offset_x, offset_y)
-        self.north_door.draw(scale, offset_x, offset_y)
