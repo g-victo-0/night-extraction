@@ -1,13 +1,18 @@
 """Edit the room JSON that the game loads. Run: python tools/map_editor.py"""
 import json
 from pathlib import Path
+import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from PIL import Image, ImageTk
 
 
-ROOT = Path(__file__).resolve().parents[1] / "assets"
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, footprint, object_size
+
+ROOT = PROJECT / "assets"
 ROOMS = {"서고": "archive", "복원실": "restoration"}
 LAYERS = {
     "floorBounds": ("이동 경계", "#b6e0bd"),
@@ -23,7 +28,7 @@ LAYERS = {
 }
 LAYER_KEYS = {label: key for key, (label, _) in LAYERS.items()}
 RECTS = {"floorBounds", "fixedObstacles", "hazards"}
-OBJECTS = {"furniture", "stations", "locker", "exit"}
+OBJECTS = ("exit", "locker", "furniture", "stations")
 SINGLE = {"floorBounds", "spawn", "locker", "exit"}
 APPENDABLE = ("fixedObstacles", "hazards", "patrol", "fullPatrol")
 
@@ -217,7 +222,8 @@ class Editor:
             messagebox.showwarning("이동 경계", "이동 경계의 폭과 높이는 각각 40 이상이어야 합니다.")
             return
         for key in ("spawn", "patrol", "fullPatrol"):
-            if any(not (left + 13 <= x <= right - 13 and bottom + 9 <= y <= top - 9)
+            if any(not (left + FOOT_HALF_WIDTH <= x <= right - FOOT_HALF_WIDTH
+                        and bottom + FOOT_HALF_DEPTH <= y <= top - FOOT_HALF_DEPTH)
                    for x, y in self.entries(key)):
                 messagebox.showwarning("이동 경계", f"{LAYERS[key][0]} 위치가 이동 경계 밖에 있습니다.")
                 return
@@ -251,8 +257,7 @@ class Editor:
         props = [entry for key in OBJECTS for entry in self.entries(key) if entry.get("image")]
         for entry in sorted(props, key=lambda entry: -entry["position"][1]):
             source = self.images[entry["image"]]
-            prop_w, prop_h = entry["size"] if "size" in entry else (
-                entry["width"], entry["width"] * source.height / source.width)
+            prop_w, prop_h = object_size(entry, source.width, source.height)
             x, y = self.screen(entry["position"][0] - prop_w / 2, entry["position"][1] + prop_h)
             self.draw_image(source, x, y, max(1, round(prop_w * self.scale)), max(1, round(prop_h * self.scale)))
         current = self.active_layer()
@@ -285,10 +290,10 @@ class Editor:
             else:
                 x, y = self.screen(*coords)
                 if key in OBJECTS and "footprint" in entries[i]:
-                    item = entries[i]
-                    width, depth = (value * self.scale for value in item["footprint"])
-                    canvas.create_rectangle(x - width / 2, y - depth, x + width / 2, y,
-                                            outline=color, width=line, tags=tags)
+                    l, b, r, t = footprint(entries[i])
+                    x0, y0 = self.screen(l, t)
+                    x1, y1 = self.screen(r, b)
+                    canvas.create_rectangle(x0, y0, x1, y1, outline=color, width=line, tags=tags)
                 canvas.create_oval(x - 5, y - 5, x + 5, y + 5, fill=color, outline="#11191b", width=line, tags=tags)
                 if active:
                     canvas.create_text(x + 9, y + 9, text=str(i + 1), fill=color, anchor="nw")

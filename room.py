@@ -4,6 +4,8 @@ import math
 
 import pico2d
 
+from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, feet_overlap, footprint, object_size
+
 
 WIDTH = 1672
 HEIGHT = 941
@@ -16,10 +18,8 @@ class Furniture:
         self.name = data["id"]
         self.image = image
         self.x, self.y = data["position"]
-        self.width = data["width"]
-        self.height = image.h * self.width / image.w
-        width, depth = data["footprint"]
-        self.bounds = (self.x - width / 2, self.y, self.x + width / 2, self.y + depth)
+        self.width, self.height = object_size(data, image.w, image.h)
+        self.bounds = footprint(data)
 
     def draw(self, scale=SCALE, offset_x=0, offset_y=0):
         self.image.draw(
@@ -65,13 +65,11 @@ class Archive:
         self.locker = self.load_point("wall-locker", self.layout["locker"])
         self.north_door = self.load_point("north-door", self.layout["exit"])
         self.stations = [self.load_point(data["id"], data) for data in self.layout.get("stations", [])]
-        self.targets = [*self.furniture, self.locker, self.north_door, *self.stations]
-        for data in [self.layout["locker"], *self.layout.get("stations", [])]:
-            if "footprint" in data:
-                x, y = data["position"]
-                x += data.get("footprintOffset", 0)
-                width, depth = data["footprint"]
-                self.obstacles.append((x - width / 2, y, x + width / 2, y + depth))
+        interactable = [item for item, data in zip(self.furniture, self.layout["furniture"])
+                        if data.get("interaction", True)]
+        self.targets = [*interactable, self.locker, self.north_door, *self.stations]
+        self.obstacles.extend(footprint(data) for data in (
+            self.layout["locker"], *self.layout.get("stations", [])) if "footprint" in data)
         self.patrol = self.layout["patrol"]
         self.full_patrol = self.layout["fullPatrol"]
 
@@ -92,7 +90,10 @@ class Archive:
             return None
         for item in self.targets:
             if abs(player.x - item.x) <= item.width / 2 and 10 <= item.y - player.y <= 64:
-                return item
+                # The path to the front must be clear of intervening furniture.
+                front = (player.x, min(item.y - 1, self.bounds[3]))
+                if self.line_clear((player.x, player.y), front):
+                    return item
         return None
 
     def read_note(self, player):
@@ -135,15 +136,11 @@ class Archive:
 
     def blocks(self, x, y):
         # Collide with the feet so the sprite can stand in front of furniture.
-        left, bottom, right, top = x - 13, y - 9, x + 13, y + 9
         min_x, min_y, max_x, max_y = self.bounds
-        if left < min_x or right > max_x or bottom < min_y or top > max_y:
+        if not (min_x + FOOT_HALF_WIDTH <= x <= max_x - FOOT_HALF_WIDTH
+                and min_y + FOOT_HALF_DEPTH <= y <= max_y - FOOT_HALF_DEPTH):
             return True
-        return any(
-            left < wall_right and right > wall_left
-            and bottom < wall_top and top > wall_bottom
-            for wall_left, wall_bottom, wall_right, wall_top in self.obstacles
-        )
+        return any(feet_overlap(x, y, rect) for rect in self.obstacles)
 
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
