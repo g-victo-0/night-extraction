@@ -91,7 +91,7 @@ python tools/playtest_archive.py --output ../archive-playtest
 | 자료 | 내용 |
 | --- | --- |
 | [발표 PPT](docs/야간반출_발표.pptx) | 실제 발표에 사용한 본문 7장과 숨김 부록 6장 |
-| [기획서 PPT](docs/야간반출_기획서.pptx) | 상세 기획 본문 13장과 숨김 부록 6장 |
-| [기획서 PDF](docs/야간반출_기획서.pdf) | 상세 기획 본문과 부록을 모두 볼 수 있는 19쪽 문서 |
-| [PRD](PRD.md) | 조사·퍼즐·경비·탈출 조건 |
+| [기획서 PPT](docs/야간반출_기획서.pptx) | 실제 플레이 화면, 구현 규칙, 개발 계획, 1차 기획 이후 변경 사항을 담은 20장 |
+| [기획서 PDF](docs/야간반출_기획서.pdf) | 최신 기획서의 20쪽 PDF |
+| [PRD](PRD.md) | 조작, 네 구역의 진행 조건, 경비, 엔딩과 개발 계획 |
 | [스프라이트 시트](assets/sprites/README.md) | 투명 PNG와 프레임 좌표 |

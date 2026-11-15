@@ -33,7 +33,7 @@
       "reference": "archive-floor.png north central arch",
       "prompt": "Separate closed wrought-iron portcullis matching the map north blue-lit arch. South-facing top-down three-quarter pixel-art texture, dark blue iron vertical bars, small brass lock. No stone arch, walls, floor, background, text or humans. Transparent alpha.",
       "source": "exec-bd448101-15d2-40d9-9ff9-12d169563b71.png",
-      "preparation": "Cropped alpha bounds; resized to 138x200. Drawn within the north arch and lifted on stage completion."
+      "preparation": "Cropped alpha bounds; resized to 138x200. The arch stays fixed as the lower gate leaves slide into the side jambs on stage completion."
     },
     {
       "file": "items/uv-torch.png",
