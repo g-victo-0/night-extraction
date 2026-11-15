@@ -1,5 +1,6 @@
 """Shared late campaign gameplay, detection and alarm feedback."""
 from dataclasses import dataclass
+from math import tau
 
 import pico2d as p
 
@@ -7,7 +8,7 @@ from direction import DIRECTIONS
 from effects import alarm_lighting
 from game import Game
 from guard import SightGuard
-from room import Archive, SCALE
+from room import ASSETS, Archive, SCALE
 from ui import DARK, LIGHT, MUTED, frame, panel
 
 
@@ -19,12 +20,21 @@ class Campaign:
     key: bool = False
     ampoule: bool = False
     decoy: bool = False
+    equipped_utility: str | None = None
+
+
+@dataclass
+class DecoyThrow:
+    start: tuple[float, float]
+    target: tuple[float, float]
+    elapsed: float = 0.0
 
 
 class CampaignRoom(Game):
     FOOTSTEP_RADIUS = 158
     QUIET_FOOTSTEP_RADIUS = 60
     LOUD_NOISE_RADIUS = 425
+    DECOY_FLIGHT_TIME = 0.38
 
     def __init__(self, previous, layout, campaign):
         super().__init__(room=Archive(layout))
@@ -34,8 +44,10 @@ class CampaignRoom(Game):
         self.campaign = campaign
         self.special = None
         self.prompt = ""
-        self.alarm_time = self.noise_time = self.boost = 0.0
+        self.alarm_time = 0.0
         self.sound_at = None
+        self.decoy_throw = None
+        self.decoy_sound = None
         self.returning = False
         self.hearing_guard = None
         self.footsteps_audible = False
@@ -58,7 +70,8 @@ class CampaignRoom(Game):
         if self.returning:
             self.reporter.x, self.reporter.y = self.room.layout["returnSpawn"]
             self.reporter.direction = "down"
-        self.boost = 0
+        self.sound_at, self.noise_time = None, 0.0
+        self.decoy_throw = None
         self.footsteps_audible = False
         self.notify(f"{self.room.name}에서 다시 시도한다. 확보한 기록과 물건은 그대로다.")
 
@@ -84,16 +97,29 @@ class CampaignRoom(Game):
     def utility_items(self):
         return tuple(item for item in ("ampoule", "decoy") if getattr(self.campaign, item))
 
+    def equipped_utility(self):
+        items = self.utility_items()
+        if self.campaign.equipped_utility in items:
+            return self.campaign.equipped_utility
+        return items[0] if items else None
+
+    def equip_utility(self, item):
+        if item in self.utility_items():
+            self.campaign.equipped_utility = item
+            self.selected_slot = 1
+
     def use_item(self):
         if self.selected_slot == 0:
-            super().use_item()
-        elif self.reporter.hidden or self.reading:
+            return super().use_item()
+        if self.reporter.hidden or self.reading:
             self.notify("이 상태에서는 사용할 수 없다.")
-        elif self.campaign.ampoule:
+            return
+        item = self.equipped_utility()
+        if item == "ampoule":
             self.campaign.ampoule = False
             self.boost = 4
             self.notify("질주 · 4초간 이동 속도 증가")
-        elif self.campaign.decoy:
+        elif item == "decoy":
             dx, dy = DIRECTIONS[self.reporter.direction]
             pos = self.reporter.x, self.reporter.y
             distance = 0
@@ -106,7 +132,7 @@ class CampaignRoom(Game):
                 self.notify("앞이 막혀 있다.")
                 return
             self.campaign.decoy = False
-            self.noise((pos[0] + dx * distance, pos[1] + dy * distance))
+            self.decoy_throw = DecoyThrow(pos, (pos[0] + dx * distance, pos[1] + dy * distance))
         else:
             self.notify("2번 장착 칸은 비어 있다.")
 
@@ -124,12 +150,24 @@ class CampaignRoom(Game):
         return super().update_guards(dt)
 
     def update(self, dt, horizontal, vertical):
-        if not self.caught:
-            self.boost = max(0, self.boost - dt)
-        self.reporter.speed_multiplier = 1.4 if self.boost else 1
         if self.campaign.alarm and not self.stage_complete:
             self.alarm_time += dt
+        if self.decoy_throw and not (self.caught or self.stage_complete):
+            self.decoy_throw.elapsed += dt
+            if self.decoy_throw.elapsed >= self.DECOY_FLIGHT_TIME:
+                self.noise(self.decoy_throw.target)
+                self.play_decoy_impact()
+                self.decoy_throw = None
         super().update(dt, horizontal, vertical)
+
+    def play_decoy_impact(self):
+        if self.decoy_sound is None:
+            try:
+                self.decoy_sound = p.load_wav(str(ASSETS / "sound/decoy-impact.wav"))
+                self.decoy_sound.set_volume(35)
+            except OSError:
+                return
+        self.decoy_sound.play()
 
     def handle_key(self, key):
         if self.stage_complete:
@@ -143,7 +181,23 @@ class CampaignRoom(Game):
             else:
                 self.special_key(key)
             return True
+        if self.bag_open and not self.journal_open and key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
+            items = self.utility_items()
+            if items:
+                self.equip_utility(items[0 if key in (p.SDLK_a, p.SDLK_LEFT) else -1])
+            return True
         return super().handle_key(key)
+
+    def handle_bag_click(self, event):
+        if not (self.bag_open and not self.journal_open and not self.special):
+            return False
+        if event.type == p.SDL_MOUSEBUTTONDOWN and event.button == p.SDL_BUTTON_LEFT:
+            hit = self.ui.bag_choice(event.x, 719 - event.y, self.utility_items())
+            if hit is not None:
+                self.selected_slot, item = hit
+                if item:
+                    self.equip_utility(item)
+        return True
 
     def special_key(self, key):
         pass
@@ -173,7 +227,7 @@ class CampaignRoom(Game):
 
     def draw_modal(self):
         if self.bag_open and not self.journal_open:
-            self.ui.bag(self.progress.uv_owned, self.selected_slot, self.utility_items())
+            self.ui.bag(self.progress.uv_owned, self.selected_slot, self.utility_items(), self.equipped_utility())
             return True
         return False
 
@@ -181,10 +235,18 @@ class CampaignRoom(Game):
         if self.sound_at and self.noise_time > 0:
             x, y = self.sound_at
             self.ui.noise_ripple(x, y, self.noise_time, duration=3)
+        if self.decoy_throw:
+            throw = self.decoy_throw
+            t = min(1, throw.elapsed / self.DECOY_FLIGHT_TIME)
+            x = throw.start[0] + (throw.target[0] - throw.start[0]) * t
+            y = throw.start[1] + (throw.target[1] - throw.start[1]) * t
+            lift = 15 * (1 - t) + 108 * t * (1 - t)
+            _, icon = self.ui.utility_items["decoy"]
+            self.ui.item_icon(icon, x * SCALE, (y + lift) * SCALE, 30, 30, angle=t * tau)
 
     def draw_equipment(self):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on,
-                          self.utility_items(), self.boost, self.reporter.quiet)
+                          self.equipped_utility(), self.boost, self.reporter.quiet, show_utility=True)
 
     def floor_effect(self):
         if self.campaign.alarm:

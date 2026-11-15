@@ -125,11 +125,14 @@ class Vault(CampaignRoom):
             else:
                 self.read("정비함 안쪽", "희미한 잉크 흔적이 있다. UV 키트를 선택한 뒤 R로 비춘다.", kind="vault-mark")
         elif name == "lockbox":
-            self.campaign.key_hint = True
-            lines = ("비상열쇠는 감시회랑 중앙 서가 하단, 가운데 바닥 틈에 보관한다.",
-                     "열쇠로 감시회랑 동쪽 비상문을 열 수 있다.")
-            self.record("vault-duty", "경비 근무일지", lines)
-            self.read("출입증 확인 · 경비 근무일지", *lines)
+            if self.progress.guard_badge or self.rehearsal:
+                self.campaign.key_hint = True
+                lines = ("비상열쇠는 감시회랑 중앙 서가 하단, 가운데 바닥 틈에 보관한다.",
+                         "열쇠로 감시회랑 동쪽 비상문을 열 수 있다.")
+                self.record("vault-duty", "경비 근무일지", lines)
+                self.read("출입증 확인 · 경비 근무일지", *lines)
+            else:
+                self.read("잠긴 수납장", "복원실에서 조립한 경비 출입증이 필요하다.")
         elif name == "vault-bonus":
             self.record("vault-extra", "원본 보존 기록", ("이 원본은 교체된 송금 문서의 작성 일자를 확인해 준다.",))
             self.read("원본 보존 기록", "서류를 교체하기 전의 작성 일자가 남아 있다. 수첩에 기록했다.")
@@ -171,6 +174,8 @@ class Vault(CampaignRoom):
         return x, [(x + 34 + i * 151, 310, 140, 98) for i in range(3)]
 
     def handle_pointer(self, event):
+        if self.intro is not None or self.handle_bag_click(event):
+            return
         if self.special != "vault" or event.type != p.SDL_MOUSEBUTTONDOWN:
             return
         x, boxes = self.dial_layout()

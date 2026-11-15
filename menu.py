@@ -22,7 +22,7 @@ BRIGHTNESS = ("어둡게", "기본", "밝게")
 CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
     ("E", "대상 앞에서 조사 · 숨기 · 문 열기"),
-    ("Tab  /  1·2", "가방 열기 · 장착 칸 선택"),
+    ("Tab  /  1·2", "가방 열기 · 장착 칸 선택 · 가방에서 A/D 교체"),
     ("R", "장착한 도구 사용"),
     ("J", "취재 수첩 열기"),
     ("Caps Lock", "찾은 지도 펼치기"),
@@ -250,6 +250,8 @@ class Application:
 
     def advance(self):
         rehearsal = self.game.rehearsal
+        selected_slot = self.game.selected_slot
+        boost = self.game.boost
         destination = getattr(self.game, "next_room", None)
         if destination == "restoration":
             # The vault uses this kit even if rehearsal is switched off after the archive.
@@ -286,6 +288,8 @@ class Application:
             self.vault.reenter()
             self.game = self.vault
         self.game.rehearsal = rehearsal
+        self.game.selected_slot = selected_slot
+        self.game.boost = boost
         if rehearsal:
             self.game.toast_time = 0
 

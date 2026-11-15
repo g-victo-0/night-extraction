@@ -109,6 +109,11 @@ class Text:
 
 
 class Interface:
+    BAG_SLOT_X = (364, 658)
+    BAG_SLOT_Y = 244
+    BAG_SLOT_WIDTH = 258
+    BAG_SLOT_HEIGHT = 226
+
     def __init__(self):
         self.small = Text(16)
         self.body = Text(24)
@@ -123,9 +128,13 @@ class Interface:
         self.ledger_image = pico2d.load_image(str(assets / "props/archive-ledgers.png"))
 
     @staticmethod
-    def item_icon(icon, x, y, width, height):
+    def item_icon(icon, x, y, width, height, *, angle=0):
         factor = min(width / icon.w, height / icon.h)
-        icon.draw(x, y, icon.w * factor, icon.h * factor)
+        size = icon.w * factor, icon.h * factor
+        if angle:
+            icon.composite_draw(angle, "", x, y, *size)
+        else:
+            icon.draw(x, y, *size)
 
     def key(self, x, y, text, *, paper=False):
         width = max(28, self.small.measure(text)[0] + 14)
@@ -240,8 +249,7 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, has_uv, slot, uv_on, utilities=None, boost=0, quiet=False):
-        show_utility = utilities is not None
+    def equipment(self, has_uv, slot, uv_on, utility=None, boost=0, quiet=False, *, show_utility=False):
         if not has_uv and not show_utility:
             frame(20, 20, 184, 34)
             self.small.draw(32, 38, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
@@ -257,8 +265,8 @@ class Interface:
             self.small.draw(32, 49, "1  빈 칸", MUTED)
         if show_utility:
             panel(201, 36, 1, 31, GOLD)
-            if utilities:
-                label, icon = self.utility_items[utilities[0]]
+            if utility:
+                label, icon = self.utility_items[utility]
                 self.item_icon(icon, 225, 48, 28, 33)
                 self.small.draw(248, 49, "2  " + label, LIGHT if slot == 1 else MUTED)
             else:
@@ -305,14 +313,29 @@ class Interface:
         heading_rule(x + 26, 119, 554)
         self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)
 
-    def bag(self, has_uv, selected, utilities=()):
+    @classmethod
+    def bag_choice(cls, x, y, utilities):
+        if not cls.BAG_SLOT_Y <= y < cls.BAG_SLOT_Y + cls.BAG_SLOT_HEIGHT:
+            return None
+        for slot, left in enumerate(cls.BAG_SLOT_X):
+            if left <= x < left + cls.BAG_SLOT_WIDTH:
+                if slot == 0 or not utilities:
+                    return slot, None
+                index = int(len(utilities) == 2 and x >= left + cls.BAG_SLOT_WIDTH / 2)
+                return slot, utilities[index]
+        return None
+
+    def bag(self, has_uv, selected, utilities=(), equipped_utility=None):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
         self.small.draw(916, 554, "Tab / Q 닫기", MUTED, "right")
         heading_rule(364, 532, 552)
         self.small.draw(364, 505, "1 / 2  장착 칸 선택", MUTED)
-        for slot, x in enumerate([364, 658]):
-            frame(x, 244, 258, 226, (40, 51, 49) if slot == selected else DARK)
+        if len(utilities) == 2:
+            self.small.draw(916, 505, "A / D 또는 클릭  2번 도구 교체", MUTED, "right")
+        for slot, x in enumerate(self.BAG_SLOT_X):
+            frame(x, self.BAG_SLOT_Y, self.BAG_SLOT_WIDTH, self.BAG_SLOT_HEIGHT,
+                  (40, 51, 49) if slot == selected else DARK)
             if slot == selected:
                 panel(x + 2, 245, 254, 3, LIGHT)
             self.key(x + 16, 442, str(slot + 1))
@@ -320,16 +343,16 @@ class Interface:
                 self.item_icon(self.uv_image, x + 129, 362, 106, 87)
                 self.body.draw(x + 129, 284, "UV 키트", align="center")
             elif slot == 1 and utilities:
-                label, icon = self.utility_items[utilities[0]]
-                center = x + (80 if len(utilities) > 1 else 129)
-                self.item_icon(icon, center, 362, 100, 108)
-                self.body.draw(center, 284, label, align="center")
-                if len(utilities) > 1:
-                    label, icon = self.utility_items[utilities[1]]
-                    panel(x + 151, 272, 1, 142, (66, 80, 73))
-                    self.small.draw(x + 202, 414, "다음", MUTED, "center")
-                    self.item_icon(icon, x + 202, 362, 65, 65)
-                    self.small.draw(x + 202, 284, label, MUTED, "center")
+                if len(utilities) == 2:
+                    panel(x + 129, 270, 1, 143, (66, 80, 73))
+                for i, item in enumerate(utilities):
+                    label, icon = self.utility_items[item]
+                    center = x + (65 + 129 * i if len(utilities) == 2 else 129)
+                    equipped = item == equipped_utility
+                    self.small.draw(center, 415, "장착 중" if equipped else "보관 중",
+                                    LIGHT if equipped else MUTED, "center")
+                    self.item_icon(icon, center, 361, 85, 91)
+                    self.small.draw(center, 286, label, LIGHT if equipped else MUTED, "center")
             else:
                 self.small.draw(x + 129, 354, "빈 장착 칸", MUTED, "center")
         self.small.draw(364, 190, "R  선택한 도구 사용 · UV는 소모되지 않는다.")

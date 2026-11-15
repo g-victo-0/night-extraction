@@ -37,7 +37,7 @@ class Game:
         self.bank_uv_recorded = False
         self.book_view = "shelf"
         self.selected_transfer = self.selected_reason = 0
-        self.noise_time = 0.0
+        self.noise_time = self.boost = 0.0
         self.journal = Journal()
         self.ui = Interface()
         self.reading = None
@@ -293,6 +293,8 @@ class Game:
         for guard in self.guards:
             guard.reset()
         self.caught, self.uv_on = False, False
+        self.boost = 0.0
+        self.reporter.speed_multiplier = 1.0
         self.capturing_guard = None
         self.capture_reason = ""
         self.notify("서고 입구로 돌아왔다. 발견한 기록은 남아 있다.")
@@ -387,6 +389,9 @@ class Game:
     def update(self, dt, horizontal, vertical):
         self.toast_time = max(0, self.toast_time - dt)
         self.noise_time = max(0, self.noise_time - dt)
+        if not self.caught:
+            self.reporter.speed_multiplier = 1.4 if self.boost > 0 else 1.0
+            self.boost = max(0.0, self.boost - dt)
         if self.stage_complete:
             self.complete_time += dt
             self.update_exit_animation()
@@ -486,7 +491,8 @@ class Game:
             self.ui.noise_ripple(1240, 569, self.noise_time)
 
     def draw_equipment(self):
-        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on, quiet=self.reporter.quiet)
+        self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on, boost=self.boost,
+                          quiet=self.reporter.quiet)
 
     def floor_effect(self):
         pass

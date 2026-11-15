@@ -154,7 +154,7 @@ class Gallery(CampaignRoom):
                 self.supplies_taken = True
                 self.campaign.ampoule = self.campaign.decoy = True
                 self.noise((item.x, item.y - 30))
-                self.notify("질주 앰풀과 소음탄 획득 · 2번 칸")
+                self.notify("질주 앰풀과 소음탄 획득 · Tab으로 교체")
         elif name == "bell":
             if not self.bell_wait:
                 self.noise((item.x, item.y - 30))
@@ -307,6 +307,8 @@ class Gallery(CampaignRoom):
         self.drag = None
 
     def handle_pointer(self, event):
+        if self.handle_bag_click(event):
+            return
         point = event.x, 719 - event.y
         if self.special == "ledger" and event.type == p.SDL_MOUSEBUTTONDOWN and event.button == p.SDL_BUTTON_LEFT:
             for i in range(len(SHIPMENTS)):

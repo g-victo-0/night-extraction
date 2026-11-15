@@ -9,6 +9,7 @@ class ArchiveProgress:
     uv_clue_read: bool = False
     north_code_found: bool = False
     bonus_record: bool = False
+    guard_badge: bool = False
 
 
 class Journal:

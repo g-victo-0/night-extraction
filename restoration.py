@@ -88,7 +88,6 @@ class Restoration(Game):
                      "감시회랑으로 가려면 경비 출입증과 안전한 통로가 필요하다."))
         self.fragments = set()
         self.fitted = set()
-        self.badge = False
         self.switch_known = False
         self.cover_open = False
         self.dials = [0, 0]
@@ -104,6 +103,10 @@ class Restoration(Game):
     @property
     def modal_open(self):
         return super().modal_open or self.dial_open or self.assembly_open
+
+    @property
+    def badge(self):
+        return self.progress.guard_badge
 
     def close_panels(self):
         super().close_panels()
@@ -163,7 +166,7 @@ class Restoration(Game):
             return
         self.fitted.add(index)
         if len(self.fitted) == 2:
-            self.badge = True
+            self.progress.guard_badge = True
             self.record("guard-badge", "경비 출입증", ("중앙 작업대에서 조립했다. 북문 리더에 제시한다.",))
 
     def investigate(self):
