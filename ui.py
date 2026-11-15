@@ -256,6 +256,8 @@ class Interface:
             if not guard.active or (guard.state == "patrol" and guard.suspicion < .05):
                 continue
             label = {"patrol": "의심", "chase": "추격", "search": "수색", "return": "복귀"}[guard.state]
+            if guard.known_locker and guard.search_time > 0:
+                label = "확인"
             color = (243, 156, 118) if guard.state == "chase" else LIGHT
             x = min(1243, max(37, guard.x * SCALE))
             foot = guard.y * SCALE

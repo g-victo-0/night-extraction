@@ -19,6 +19,7 @@ class SightGuard:
     ROUTE_STALL_LIMIT = 1.5
     REPATH_INTERVAL = 0.18
     CHASE_STALL_LIMIT = 0.65
+    LOCKER_CHECK_TIME = 1.0
 
     def __init__(self, room, route=None):
         assets = Path(__file__).parent / "assets/sprites"
@@ -213,7 +214,13 @@ class SightGuard:
                 self.moving = False
                 self.direction = "up"
                 self.search_time += dt
-                return self.search_time > 1.0
+                if self.search_time >= self.LOCKER_CHECK_TIME:
+                    # Report this discovery once. The caller may ignore it in rehearsal.
+                    self.known_locker = False
+                    self.suspicion = 0.0
+                    self.resume_route()
+                    return True
+                return False
             else:
                 self.locker_stall = 0.0 if self.moving else self.locker_stall + dt
                 if self.locker_stall >= self.ROUTE_STALL_LIMIT:

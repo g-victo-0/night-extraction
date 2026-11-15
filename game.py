@@ -412,7 +412,9 @@ class Game:
 
     def update_exit_animation(self):
         if self.next_room in ("restoration", "gallery", "vault", "vault-return"):
-            self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
+            door = self.room.north_door
+            t = min(1, self.complete_time / 0.78)
+            door.open_amount = max(door.open_amount, t * t * (3 - 2 * t))
 
     def fail(self, reason):
         self.caught = True

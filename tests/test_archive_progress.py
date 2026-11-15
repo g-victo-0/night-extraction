@@ -210,6 +210,23 @@ class ArchiveProgressTests(unittest.TestCase):
                 break
         self.assertTrue(self.game.caught)
 
+    def test_guard_leaves_checked_locker_in_rehearsal(self):
+        game = self.game
+        game.rehearsal = True
+        guard = game.guard
+        guard.activate()
+        guard.delay = 0
+        guard.x, guard.y, guard.direction = 170, 680, "up"
+        self.interact(170, 726)
+        self.assertTrue(guard.known_locker)
+        self.assertTrue(game.reporter.hidden)
+        for _ in range(60):
+            game.update(0.05, 0, 0)
+        self.assertFalse(game.caught)
+        self.assertFalse(guard.known_locker)
+        self.assertIn(guard.state, ("return", "patrol"))
+        self.assertGreater(math.dist((guard.x, guard.y), (170, 726)), 35)
+
     def test_capture_closes_reading_and_retry_preserves_evidence(self):
         self.game.progress.uv_owned = True
         self.game.progress.catalogue_read = True

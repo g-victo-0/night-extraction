@@ -36,10 +36,39 @@ class InteractionPoint:
         self.open_amount = 0.0
 
     def draw(self, scale=SCALE, offset_x=0, offset_y=0):
-        if self.image and self.open_amount < 1:
+        if self.image:
             self.image.draw(offset_x + self.x * scale,
-                            offset_y + (self.y + self.height / 2 + self.open_amount * self.height) * scale,
+                            offset_y + (self.y + self.height / 2) * scale,
                             self.width * scale, self.height * scale)
+
+
+class SlidingGate(InteractionPoint):
+    def draw(self, scale=SCALE, offset_x=0, offset_y=0):
+        if not self.image:
+            return
+        if not self.open_amount:
+            super().draw(scale, offset_x, offset_y)
+            return
+        image = self.image
+        span = self.width * scale / image.w
+        height = self.height * scale / image.h
+        left = offset_x + (self.x - self.width / 2) * scale
+        foot = offset_y + self.y * scale
+        # The arch stays in place. Only the lower leaves move behind the jambs.
+        leaf_height = round(image.h * .72)
+        image.clip_draw(0, leaf_height, image.w, image.h - leaf_height,
+                        left + image.w * span / 2, foot + (image.h + leaf_height) * height / 2,
+                        image.w * span, (image.h - leaf_height) * height)
+        middle = image.w // 2
+        for start, end, side in ((0, middle, -1), (middle, image.w, 1)):
+            shift = round((end - start) * self.open_amount)
+            source = start + shift if side < 0 else start
+            width = end - start - shift
+            if width:
+                x = left + (source + side * shift + width / 2) * span
+                image.clip_draw(source, 0, width, leaf_height,
+                                x, foot + leaf_height * height / 2,
+                                width * span, leaf_height * height)
 
 
 class Archive:
@@ -63,7 +92,7 @@ class Archive:
             self.furniture.append(Furniture(data, images[filename]))
         self.obstacles = self.layout["fixedObstacles"] + [item.bounds for item in self.furniture]
         self.locker = self.load_point("wall-locker", self.layout["locker"])
-        self.north_door = self.load_point("north-door", self.layout["exit"])
+        self.north_door = self.load_point("north-door", self.layout["exit"], SlidingGate)
         self.stations = [self.load_point(data["id"], data) for data in self.layout.get("stations", [])]
         self.south_passage = next((point for point in self.stations if point.name == "south-passage"), None)
         interactable = [item for item, data in zip(self.furniture, self.layout["furniture"])
@@ -77,9 +106,9 @@ class Archive:
         self.full_patrol = self.layout["fullPatrol"]
 
     @staticmethod
-    def load_point(name, data):
+    def load_point(name, data, point_type=InteractionPoint):
         image = pico2d.load_image(str(ASSETS / "props" / data["image"])) if "image" in data else None
-        point = InteractionPoint(name, *data["position"], *data["size"], image)
+        point = point_type(name, *data["position"], *data["size"], image)
         point.facing = data.get("facing", "up")
         return point
 
