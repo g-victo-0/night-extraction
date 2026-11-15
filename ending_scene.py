@@ -1,5 +1,7 @@
 """The east gate escape and the reporter's first edition."""
 
+from math import ceil
+
 from effects import alarm_lighting
 from escape_gate import draw_east_gate
 from room import SCALE, WIDTH
@@ -18,13 +20,14 @@ def ramp(time, start, end):
 
 class EndingScene:
     DURATION = 6.8
-    GATE_READY = 1.18
-    WORLD_CUT = 3.02
+    GATE_READY = 1.27
+    WORLD_CUT = 3.24
+    CAMERA_LOOKAHEAD = 206
 
     def __init__(self, game, gate):
         self.game = game
         self.gate = gate
-        self.camera = SceneCamera()
+        self.camera = SceneCamera(right_extension=self.CAMERA_LOOKAHEAD)
         self.reporter = game.reporter
         self.start = self.reporter.x, self.reporter.y
         self.time = 0.0
@@ -37,11 +40,11 @@ class EndingScene:
 
     def update(self, dt):
         self.time += dt
-        align = ramp(self.time, 0.0, .47)
-        approach_x = max(self.start[0], self.gate.x - 31)
-        travel = max(0.0, min(1.0, (self.time - self.GATE_READY) / 1.26))
-        x = self.start[0] + (approach_x - self.start[0]) * align + (WIDTH + 52 - approach_x) * travel
-        y = self.start[1] + (self.gate.y - 11 - self.start[1]) * align
+        align = ramp(self.time, 0.0, .46)
+        approach_x = max(self.start[0], self.gate.x - 27)
+        travel = max(0.0, min(1.0, (self.time - self.GATE_READY) / 1.72))
+        x = self.start[0] + (approach_x - self.start[0]) * align + (WIDTH + 137 - approach_x) * travel
+        y = self.start[1] + (self.gate.y - 14 - self.start[1]) * align
         dx, dy = x - self.reporter.x, y - self.reporter.y
         self.reporter.x, self.reporter.y = x, y
         if dx or dy:
@@ -68,17 +71,37 @@ class EndingScene:
     def draw_escape(self):
         game = self.game
         settle = ramp(self.time, 0, .66)
+        look_ahead = ramp(self.time, .1, .91)
+        camera_x = self.gate.x * SCALE - 220 + self.CAMERA_LOOKAHEAD * look_ahead
         self.camera.draw(lambda: game.room.draw(self.reporter, *game.guards,
                                                 floor_overlay=self.draw_exit_floor),
-                         1.14 + .47 * settle, self.gate.x * SCALE,
+                         1.17 + .43 * settle, camera_x,
                          720 - (self.gate.y + 25) * SCALE)
         panel(0, 0, 1280, 58, NIGHT)
         panel(0, 662, 1280, 58, NIGHT)
         game.ui.small.draw(36, 29, "감시회랑  /  동쪽 비상문", LIGHT)
-        panel(0, 0, 1280, 720, NIGHT, 255 * ramp(self.time, 2.37, self.WORLD_CUT))
+        panel(0, 0, 1280, 720, NIGHT, 255 * ramp(self.time, 2.56, self.WORLD_CUT))
 
     def draw_exit_floor(self):
-        draw_east_gate(self.game.room, self.gate, ramp(self.time, .42, self.GATE_READY))
+        room = self.game.room
+        stone = room.image
+        tile = 40
+        # Continue the corridor on the cutscene canvas so the camera can show both
+        # sides of the hinge without revealing the edge of the normal play area.
+        panel(1280, 0, self.CAMERA_LOOKAHEAD, 720, NIGHT)
+        bottom, top = 410, 538
+        for index in range(8):
+            x = 1240 + 5 * index
+            opacity = round(255 * ((index + 1) / 8) ** 2)
+            panel(x, 0, 5, bottom * SCALE, NIGHT, opacity)
+            panel(x, top * SCALE, 5, 720 - top * SCALE, NIGHT, opacity)
+        for index in range(ceil(self.CAMERA_LOOKAHEAD / (tile * SCALE))):
+            left = WIDTH + index * tile
+            stone.clip_draw(stone.w - tile, bottom, tile, top - bottom, (left + tile / 2) * SCALE,
+                            (bottom + top) * SCALE / 2, tile * SCALE + 1, (top - bottom) * SCALE)
+            panel(left * SCALE, bottom * SCALE, tile * SCALE + 1, (top - bottom) * SCALE,
+                  NIGHT, min(250, 25 + 34 * index))
+        draw_east_gate(room, self.gate, ramp(self.time, .49, self.GATE_READY))
         if self.game.campaign.alarm:
             alarm_lighting(self.game.room, self.game.alarm_time + self.time)
 
