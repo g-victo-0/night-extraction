@@ -455,11 +455,8 @@ class Game:
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
         if show_guard_status:
-            for guard in self.guards:
-                self.ui.guard_status(guard)
+            self.ui.guard_status(self.guards)
         self.draw_noise()
-        if self.reading is not None and self.toast_time > 0:
-            self.ui.toast(self.toast)
         if self.stage_complete:
             if self.complete_time >= 0.9:
                 self.draw_clear()
@@ -470,7 +467,7 @@ class Game:
         if self.draw_modal():
             return
         if self.journal_open:
-            self.ui.notebook(self.journal, self.journal_index)
+            self.ui.notebook(self.journal, self.journal_index, self.reporter.x)
             return
         if self.bag_open:
             self.ui.bag(self.progress.uv_owned, self.selected_slot)

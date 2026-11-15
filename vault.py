@@ -7,7 +7,7 @@ import pico2d as p
 from alarm_scene import AlarmScene
 from campaign_clues import SYMBOLS
 from campaign_room import CampaignRoom
-from ui import DARK, LIGHT, MUTED, frame, panel
+from ui import DARK, LIGHT, MUTED, frame, heading_rule
 
 
 LABELS = {
@@ -220,6 +220,7 @@ class Vault(CampaignRoom):
         frame(x, 201, 510, 331)
         self.ui.heading.draw(x + 32, 489, "기밀 금고")
         self.ui.small.draw(x + 478, 488, "J 수첩 / Esc 닫기", MUTED, "right")
+        heading_rule(x + 32, 466, 446)
         self.ui.small.draw(x + 32, 443, "정비함에서 확인한 세 표식을 입력한다.", MUTED)
         for i, (left, bottom, width, height) in enumerate(boxes):
             frame(left, bottom, width, height, (51, 57, 49) if i == self.position else DARK)

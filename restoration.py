@@ -6,7 +6,7 @@ import pico2d as p
 from game import Game
 from map_geometry import feet_overlap
 from room import Archive, SCALE
-from ui import DARK, GOLD, LIGHT, MUTED, frame, panel
+from ui import DARK, GOLD, LIGHT, MUTED, frame, heading_rule, panel
 
 SYMBOLS = ("원", "삼각", "사각")
 NOTES = (
@@ -304,6 +304,7 @@ class Restoration(Game):
         frame(x, 207, 440, 313)
         self.ui.heading.draw(x + 32, 480, "차단기 덮개")
         self.ui.small.draw(x + 405, 479, "Esc 닫기", MUTED, "right")
+        heading_rule(x + 34, 454, 371)
         for i in range(2):
             left = x + 34 + 190 * i
             frame(left, 327, 176, 88, (49, 55, 47) if i == self.dial_index else DARK)
@@ -346,6 +347,7 @@ class Restoration(Game):
         frame(152, 105, 976, 510)
         self.ui.heading.draw(186, 568, "중앙 작업대")
         self.ui.small.draw(1094, 570, "Esc 닫기", MUTED, "right")
+        heading_rule(186, 547, 908)
         self.ui.body.draw(187, 511, "출입증 복원")
         self.ui.small.draw(187, 452, "사진이 붙은 조각은 위쪽 칸에 놓는다.", MUTED)
         self.ui.small.draw(187, 417, "바코드가 찍힌 조각은 아래쪽 칸에 놓는다.", MUTED)
@@ -388,27 +390,6 @@ class Restoration(Game):
             self.draw_assembly()
             return True
         return False
-
-    def draw(self, show_guard_status=True):
-        super().draw(show_guard_status)
-        if self.modal_open or self.caught or self.stage_complete or self.reporter.hidden:
-            return
-        if (self.toast_time <= 0 and self.reporter.y < 215
-                and abs(self.reporter.x - self.room.spawn[0]) < 100):
-            self.ui.map_label(self.room.spawn[0] * SCALE, 30, "서고에서 온 통로")
-        hints = {"maintenance-note": "정비 문서"} if not self.switch_known else {}
-        if self.switch_known:
-            if self.room.power:
-                hints["switch"] = "차단기"
-            for source, index in FRAGMENT_SOURCES.items():
-                if index not in self.fragments:
-                    hints[source] = "조사"
-            if len(self.fragments) == 2 and not self.badge:
-                hints["workbench"] = "출입증 조립"
-        for item in self.room.targets:
-            if (item.name in hints and item.name != self.focus_name
-                    and math.dist((item.x, item.y), (self.reporter.x, self.reporter.y)) < 260):
-                self.ui.map_label(item.x * SCALE, (item.y + item.height + 16) * SCALE, hints[item.name])
 
     def draw_caught(self):
         self.ui.caught(self.notice or "경비에게 발각됐다")

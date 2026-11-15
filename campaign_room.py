@@ -67,14 +67,14 @@ class CampaignRoom(Game):
     def noise(self, position):
         self.sound_at, self.noise_time = position, 3
         if self.hearing_guard:
-            self.hearing_guard.hear(position)
+            self.hearing_guard.hear(position, lure=True)
         if self.reserve:
             x, y = position
             # A second responder checks the other side of the sound source.
             for offset in (-55, 55):
                 flank = (x + offset, y + 24)
                 if self.room.movement_clear(position, flank):
-                    self.reserve.hear(flank)
+                    self.reserve.hear(flank, lure=True)
                     break
 
     def utility_label(self):
@@ -186,7 +186,7 @@ class CampaignRoom(Game):
     def draw_noise(self):
         if self.sound_at and self.noise_time > 0:
             x, y = self.sound_at
-            self.ui.noise_ripple(x * SCALE, y * SCALE, self.noise_time)
+            self.ui.noise_ripple(x, y, self.noise_time, duration=3)
 
     def draw_equipment(self):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on,

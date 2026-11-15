@@ -10,12 +10,12 @@ from ledger_case import SOURCE_NAMES, SOURCE_LABELS, clock
 import math
 
 
-INK = (33, 43, 43)
-PAPER = (230, 218, 187)
-LIGHT = (237, 224, 190)
-MUTED = (158, 178, 171)
-GOLD = (157, 127, 76)
-DARK = (15, 27, 31)
+INK = (43, 39, 32)
+PAPER = (223, 207, 173)
+LIGHT = (239, 225, 195)
+MUTED = (170, 184, 176)
+GOLD = (148, 119, 69)
+DARK = (17, 27, 30)
 
 
 def panel(x, y, width, height, color, alpha=255):
@@ -28,10 +28,17 @@ def panel(x, y, width, height, color, alpha=255):
 
 
 def frame(x, y, width, height, fill=DARK, alpha=255):
-    panel(x + 4, y - 4, width, height, (7, 14, 18), alpha)
-    panel(x, y, width, height, (8, 15, 18), alpha)
-    panel(x + 2, y + 2, width - 4, height - 4, GOLD, alpha)
-    panel(x + 3, y + 3, width - 6, height - 6, fill, alpha)
+    panel(x + 4, y - 5, width, height, (5, 10, 13), alpha * .74)
+    panel(x, y, width, height, fill, alpha)
+    panel(x, y + height - 1, width, 1, GOLD, alpha * .72)
+    panel(x, y, width, 1, (74, 83, 76), alpha * .85)
+    for edge in (x, x + width - 1):
+        panel(edge, y + 1, 1, height - 2, (78, 87, 79), alpha * .66)
+
+
+def heading_rule(x, y, width):
+    panel(x, y, width, 1, (70, 82, 76))
+    panel(x, y, min(32, width), 1, GOLD)
 
 
 class Text:
@@ -72,6 +79,14 @@ class Text:
         image.opacify(alpha / 255)
         image.draw(round(x) + image.w / 2, round(y))
 
+    def fit(self, text, width):
+        if self.measure(text)[0] <= width:
+            return text
+        trimmed = text
+        while trimmed and self.measure(trimmed + "…")[0] > width:
+            trimmed = trimmed[:-1]
+        return trimmed.rstrip() + "…"
+
     def wrap(self, text, width):
         # Keep words together when possible, and break long Korean strings safely.
         rows, current = [], ""
@@ -103,32 +118,30 @@ class Interface:
         self.uv_image = pico2d.load_image(str(assets / "items/uv-torch.png"))
         self.ledger_image = pico2d.load_image(str(assets / "props/archive-ledgers.png"))
 
-    def key(self, x, y, text):
-        width = max(32, self.small.measure(text)[0] + 16)
-        panel(x, y - 15, width, 30, (140, 120, 79))
-        panel(x + 1, y - 13, width - 2, 28, (224, 210, 170))
-        self.small.draw(x + width / 2, y + 1, text, INK, "center")
+    def key(self, x, y, text, *, paper=False):
+        width = max(28, self.small.measure(text)[0] + 14)
+        panel(x, y - 12, width, 24, (126, 105, 69) if paper else (78, 84, 72))
+        panel(x + 1, y - 10, width - 2, 21, (242, 224, 189) if paper else (39, 51, 49))
+        self.small.draw(x + width / 2, y + 1, text, INK if paper else LIGHT, "center")
         return width
 
     def room_heading(self, has_map, name="서고"):
-        label_width = max(83, self.body.measure(name)[0] + 36)
-        width = label_width + (137 if has_map else 15)
-        frame(20, 650, width, 50)
-        self.body.draw(38, 677, name)
+        width = self.body.measure(name)[0] + 32
+        map_width = 94 if has_map else 0
+        frame(22, 654, width + map_width, 43)
+        self.body.draw(38, 676, name)
         if has_map:
-            panel(20 + label_width, 664, 1, 24, GOLD)
-            self.small.draw(38 + label_width, 678, "지도 보유", (163, 198, 172))
+            panel(21 + width, 666, 1, 18, (70, 82, 76))
+            self.small.draw(30 + width, 676, "지도 보유", (175, 204, 178))
 
     def interaction_box(self, player, title, text, progress=1):
-        width = max(self.small.measure(title)[0], self.small.measure(text)[0] + 38) + 24
-        height = 62
+        width = max(self.small.measure(title)[0] + 44, self.small.measure(text)[0] + 54)
+        height = 48
         actor_x, actor_y = player.x * SCALE, player.y * SCALE
-        # Choose the side with room for the full card; never cover the actor.
-        right = actor_x + 36
-        x = right if right + width <= 1256 else actor_x - width - 36
-        x = max(24, x)
-        y = max(92, min(620, actor_y + 15)) + (1 - progress) * 6
-        return x, y, width, height
+        right = actor_x + 34
+        x = right if right + width <= 1256 else actor_x - width - 34
+        y = max(104, min(601, actor_y + 19)) + (1 - progress) * 3
+        return max(24, x), y, width, height
 
     def interaction(self, player, target, title, text, progress):
         progress = max(0, min(1, progress))
@@ -136,16 +149,13 @@ class Interface:
         alpha = round(255 * eased)
         if alpha <= 0:
             return
-        self.focus(target, alpha)
+        self.focus(target, alpha * 0.65)
         x, y, width, height = self.interaction_box(player, title, text, eased)
         frame(x, y, width, height, alpha=alpha)
-        self.small.draw(x + 12, y + 46, title, MUTED, alpha=alpha)
-        panel(x + 12, y + 11, 22, 23, (224, 210, 170), alpha)
-        self.small.draw(x + 23, y + 23, "E", INK, "center", alpha=alpha)
-        self.small.draw(x + 44, y + 23, text, alpha=alpha)
-        # A short pointer joins the card to the character's shoulder.
-        pointer_x = x - 5 if x > player.x * SCALE else x + width
-        panel(pointer_x, y + 24, 5, 8, GOLD, alpha)
+        panel(x + 9, y + 12, 22, 24, (233, 211, 163), alpha)
+        self.small.draw(x + 20, y + 24, "E", INK, "center", alpha=alpha)
+        self.small.draw(x + 39, y + 35, title, MUTED, alpha=alpha)
+        self.small.draw(x + 39, y + 15, text, LIGHT, alpha=alpha)
 
     def focus(self, target, alpha):
         left = (target.x - target.width / 2) * SCALE - 3
@@ -159,10 +169,14 @@ class Interface:
             panel(x, y if dy > 0 else y - 9, 1, 9, LIGHT, alpha * 0.75)
 
     def toast(self, text):
-        width = self.body.measure(text)[0] + 48
+        rows = self.small.wrap(text, 570)
+        width = max(self.small.measure(row)[0] for row in rows) + 36
+        height = 18 * len(rows) + 14
         x = (1280 - width) / 2
-        frame(x, 24, width, 56)
-        self.body.draw(640, 53, text, align="center")
+        frame(x, 27, width, height, (27, 35, 36))
+        panel(x + 1, 33, 2, height - 12, GOLD)
+        for index, row in enumerate(rows):
+            self.small.draw(x + 18, 27 + height - 15 - 18 * index, row)
 
     def document_rows(self, paragraphs, width=500):
         rows, offset = [], 0
@@ -174,34 +188,37 @@ class Interface:
         return rows, max(0, offset - 10)
 
     def document(self, title, paragraphs, actor_x, kind=None):
-        rows, body_height = self.document_rows(paragraphs)
-        if kind == "uv-note":
-            body_height += 74
-        height = max(380, body_height + 222)
-        x = 24 if actor_x > 835 else 686
+        width = 536
+        rows, body_height = self.document_rows(paragraphs, width - 68)
+        has_uv_rule = kind == "uv-note"
+        height = max(300, 152 + body_height + (52 if has_uv_rule else 0))
+        x = 34 if actor_x > 835 else 710
         y = (720 - height) / 2
-        paper = (226, 215, 229) if kind == "uv-revealed" else PAPER
-        frame(x, y, 570, height, paper)
-        panel(x + 26, y + height - 46, 4, 17, (127, 77, 51))
-        self.small.draw(x + 42, y + height - 38, "발견한 기록", (119, 91, 58))
-        self.heading.draw(x + 34, y + height - 84, title, INK)
-        panel(x + 34, y + height - 115, 502, 1, (168, 144, 103))
+        top = y + height
+        uv = kind in ("uv-revealed", "vault-mark")
+        paper = (224, 213, 225) if uv else PAPER
+        frame(x, y, width, height, paper)
+        panel(x + 6, y + 7, 1, height - 14, (168, 142, 103))
+        panel(x + 24, top - 26, 21, 2, (149, 90, 66))
+        self.small.draw(x + 53, top - 25, "취재 기록", (104, 77, 60))
+        icon_space = 58 if kind in ("uv-item", "permit") else 0
+        shown_title = self.heading.fit(title, width - 68 - icon_space)
+        self.heading.draw(x + 32, top - 62, shown_title, INK)
+        panel(x + 32, top - 85, width - 64, 1, (168, 144, 103))
         for line, offset in rows:
-            self.body.draw(x + 34, y + height - 148 - offset, line,
-                           (77, 47, 112) if kind == "uv-revealed" else INK)
-        if kind == "uv-note":
-            panel(x + 36, y + 122, 410, 1, (202, 190, 202))
-            panel(x + 36, y + 151, 338, 1, (202, 190, 202))
-            self.small.draw(x + 36, y + 104, "보안 잉크 기록 · 일반광에서 보이지 않음", (129, 111, 137))
+            self.body.draw(x + 32, top - 113 - offset, line,
+                           (73, 47, 97) if uv else INK)
+        if has_uv_rule:
+            self.small.draw(x + 32, y + 63, "일반광에선 보이지 않는 잉크", (96, 72, 98))
         elif kind == "uv-item":
-            self.uv_image.draw(x + 510, y + height - 69, 58, 47)
+            self.uv_image.draw(x + 480, top - 53, 49, 40)
         elif kind == "permit":
-            self.envelope_image.draw(x + 498, y + height - 67, 72, 72)
-        panel(x + 34, y + 62, 502, 1, (168, 144, 103))
-        key_width = self.key(x + 34, y + 33, "E / Esc")
-        self.small.draw(x + 46 + key_width, y + 34, "접어 두기", (97, 81, 57))
-        if kind in ("uv-note", "uv-revealed"):
-            self.small.draw(x + 536, y + 34, "R  UV 비추기", (92, 58, 119), "right")
+            self.envelope_image.draw(x + 480, top - 51, 48, 48)
+        panel(x + 32, y + 45, width - 64, 1, (168, 144, 103))
+        key_width = self.key(x + 32, y + 23, "E / Esc", paper=True)
+        self.small.draw(x + 41 + key_width, y + 23, "닫기", (81, 65, 48))
+        if kind in ("uv-note", "uv-revealed", "vault-mark"):
+            self.small.draw(x + width - 32, y + 23, "R  UV", (87, 52, 111), "right")
 
     def map_label(self, x, y, text):
         width = self.small.measure(text)[0] + 18
@@ -233,18 +250,27 @@ class Interface:
         if boost:
             panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
 
-    def guard_status(self, guard):
-        if not guard.active or (guard.state == "patrol" and guard.suspicion < 0.05):
-            return
-        x, y = guard.x * SCALE, guard.y * SCALE + 92
-        if y + 23 > 650:
-            y = guard.y * SCALE - 28
-        text = {"patrol": "의심", "chase": "추격", "search": "수색", "return": "복귀"}[guard.state]
-        color = (238, 134, 106) if guard.state == "chase" else LIGHT
-        self.small.draw(x, min(697, y + 15), text, color, "center")
-        if guard.suspicion > 0:
-            panel(x - 20, min(675, y - 4), 40, 4, DARK)
-            panel(x - 20, min(675, y - 4), 40 * guard.suspicion, 4, color)
+    def guard_status(self, guards):
+        occupied = []
+        for guard in guards:
+            if not guard.active or (guard.state == "patrol" and guard.suspicion < .05):
+                continue
+            label = {"patrol": "의심", "chase": "추격", "search": "수색", "return": "복귀"}[guard.state]
+            color = (243, 156, 118) if guard.state == "chase" else LIGHT
+            x = min(1243, max(37, guard.x * SCALE))
+            foot = guard.y * SCALE
+            y = foot + 85 if foot + 85 < 634 else foot - 24
+            # When two guards meet, give each caption a separate row.
+            y = next((row for row in (y, y - 26, y + 26, y - 52, y + 52)
+                      if 84 <= row <= 632 and not any(abs(px-x) < 70 and abs(py-row) < 24
+                                                      for px, py in occupied)), None)
+            if y is None:
+                continue
+            occupied.append((x, y))
+            panel(x - 27, y - 11, 54, 23, (15, 22, 25), 232)
+            self.small.draw(x, y + 1, label, color, "center")
+            if guard.suspicion > 0:
+                panel(x - 27, y - 11, round(54 * guard.suspicion), 2, color)
 
     def hidden_locker(self, locker):
         x, y = locker.x * SCALE + 38, locker.y * SCALE - 50
@@ -253,36 +279,42 @@ class Interface:
         self.key(x + 12, y + 19, "E")
         self.small.draw(x + 56, y + 20, "나오기")
 
-    def notebook(self, journal, selected):
-        frame(172, 72, 936, 576)
-        self.heading.draw(206, 608, "취재 수첩")
-        self.small.draw(1072, 608, "W / S 선택   J / Esc 닫기", MUTED, "right")
-        panel(470, 136, 1, 417, GOLD)
+    def notebook(self, journal, selected, actor_x=835):
+        x = 24 if actor_x > 835 else 650
+        frame(x, 68, 606, 584)
+        self.heading.draw(x + 26, 612, "취재 수첩")
+        self.small.draw(x + 579, 611, "W/S 선택 · J / Esc 닫기", MUTED, "right")
+        heading_rule(x + 26, 580, 554)
         entries = list(journal.entries.values())
         start = max(0, min(selected - 3, len(entries) - 8))
+        panel(x + 18, 137, 170, 423, (21, 34, 36))
         for visible, (title, _) in enumerate(entries[start:start + 8]):
             index = start + visible
-            y = 544 - visible * 48
+            y = 536 - visible * 46
             if index == selected:
-                panel(194, y - 19, 254, 38, (49, 65, 62))
-            short = title
-            while self.small.measure(short)[0] > 228:
-                short = short[:-2] + "…"
-            self.small.draw(206, y + 1, short, LIGHT if index == selected else MUTED)
-        self.small.draw(206, 156, f"{start + 1:02d}-{min(start + 8, len(entries)):02d} / {len(entries):02d}", MUTED)
+                panel(x + 18, y - 17, 170, 34, (49, 62, 57))
+                panel(x + 18, y - 17, 2, 34, GOLD)
+            self.small.draw(x + 30, y, self.small.fit(title, 144), LIGHT if index == selected else MUTED)
+        self.small.draw(x + 30, 156, f"{start + 1:02d}-{min(start + 8, len(entries)):02d} / {len(entries):02d}", MUTED)
         title, paragraphs = journal.at(selected)
-        self.body.draw(500, 544, title)
-        self.small.draw(500, 510, f"기록 {selected + 1:02d} / {len(journal):02d}", MUTED)
-        rows, _ = self.document_rows(paragraphs, 560)
-        for line, offset in rows:
-            self.body.draw(500, 462 - offset, line)
-        self.small.draw(206, 110, "발견한 정보는 남아 있다. 경비 순찰은 멈추지 않는다.", MUTED)
+        self.body.draw(x + 205, 539, self.body.fit(title, 374))
+        self.small.draw(x + 205, 508, f"{selected + 1:02d} / {len(journal):02d}", MUTED)
+        heading_rule(x + 205, 488, 374)
+        offset = 0
+        for paragraph in paragraphs:
+            for line in self.small.wrap(paragraph, 374):
+                self.small.draw(x + 205, 460 - offset, line)
+                offset += 24
+            offset += 11
+        heading_rule(x + 26, 119, 554)
+        self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)
 
     def bag(self, has_uv, selected, utility=None):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
         self.small.draw(916, 554, "Tab / Esc 닫기", MUTED, "right")
-        self.small.draw(364, 508, "사용 아이템 2칸 · 1 / 2로 선택", MUTED)
+        heading_rule(364, 532, 552)
+        self.small.draw(364, 505, "1 / 2  장착 칸 선택", MUTED)
         for slot, x in enumerate([364, 658]):
             frame(x, 244, 258, 226, (40, 51, 49) if slot == selected else DARK)
             if slot == selected:
@@ -300,6 +332,7 @@ class Interface:
         frame(x, 60, 660, 600)
         self.heading.draw(x + 32, 616, "송금 자료 대조" if view != "deduction" else "거래와 근거 지목")
         self.small.draw(x + 628, 616, "Esc 닫기", MUTED, "right")
+        heading_rule(x + 32, 596, 596)
         if view == "shelf":
             self.small.draw(x + 32, 578, "A / D 또는 1~4 선택   E 펼치기   J 수첩", MUTED)
             left, width = x + 50, 560
@@ -343,9 +376,10 @@ class Interface:
             for row, line in enumerate(self.body.wrap(case.reasons[reason][1], 590)):
                 self.body.draw(x + 32, 245 - row * 34, line)
             footer = "E 근거 제출   Space 자료로 돌아가기   J 수첩"
-        for row, line in enumerate(self.small.wrap(message, 590)):
-            self.small.draw(x + 32, 150 - row * 20, line, (222, 186, 130))
-        self.small.draw(x + 32, 92, footer, MUTED)
+        for row, line in enumerate(self.small.wrap(message, 590)[:2]):
+            self.small.draw(x + 32, 154 - row * 20, line, (222, 186, 130))
+        heading_rule(x + 32, 113, 596)
+        self.small.draw(x + 32, 91, footer, MUTED)
 
     def case_document(self, x, case, source, uv_on, bank_recorded):
         records = case.records
@@ -396,9 +430,9 @@ class Interface:
         for row, line in enumerate(self.small.wrap(caption, 590)):
             self.small.draw(x + 32, 236 - row * 21, line, MUTED)
 
-    def noise_ripple(self, x, y, remaining):
+    def noise_ripple(self, x, y, remaining, duration=1.5):
         renderer = pico2d.clear_canvas.__globals__["renderer"]
-        progress = 1 - remaining / 1.5
+        progress = 1 - max(0, min(1, remaining / duration))
         radius = 14 + 66 * progress
         points = (pico2d.SDL_Point * 49)(*[
             pico2d.SDL_Point(round(x * SCALE + math.cos(n * math.tau / 48) * radius),
