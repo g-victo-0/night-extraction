@@ -1,4 +1,4 @@
-"""Render a world view through the same top-down camera for both cutscenes."""
+"""Render a world view through the game's top-down cutscene camera."""
 import pico2d as p
 
 

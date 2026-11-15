@@ -5,6 +5,7 @@ import pico2d as p
 
 from campaign_clues import EVIDENCE_FIELDS, SEAL, SHIPMENTS, correct_evidence, matches_report
 from campaign_room import Campaign, CampaignRoom
+from ending_scene import EndingScene
 from restoration import inside
 from room import ASSETS, SCALE
 from ui import LIGHT, MUTED, frame, heading_rule, panel
@@ -52,6 +53,7 @@ class Gallery(CampaignRoom):
         self.supplies_taken = False
         self.bell_wait = 0
         self.bell_sound = None
+        self.ending_scene = None
         for name in ("emergency-key", "star-drawer"):
             self.targets[name].enabled = False
         self.notify("입구 왼쪽 보관함에 감시회랑 도면이 있다.")
@@ -169,6 +171,7 @@ class Gallery(CampaignRoom):
         elif name == "escape-door":
             if self.campaign.documents and self.campaign.key:
                 self.complete("ending")
+                self.ending_scene = EndingScene(self, item)
             else:
                 self.read("동쪽 비상문", "잠겨 있다. 비상열쇠가 필요하다.")
 
@@ -216,8 +219,17 @@ class Gallery(CampaignRoom):
         return caught
 
     def update(self, dt, horizontal, vertical):
+        if self.ending_scene is not None:
+            if self.ending_scene.update(dt):
+                self.finish_ending()
+            return
         self.bell_wait = max(0, self.bell_wait - dt)
         super().update(dt, horizontal, vertical)
+
+    def finish_ending(self):
+        self.ending_scene.close()
+        self.ending_scene = None
+        self.complete_time = 0.9
 
     def special_key(self, key):
         if self.special == "seal":
@@ -404,6 +416,13 @@ class Gallery(CampaignRoom):
         return super().draw_modal()
 
     def draw(self, show_guard_status=True):
+        if self.ending_scene is not None:
+            self.ending_scene.draw()
+            return
+        if self.next_room == "ending":
+            panel(0, 0, 1280, 720, (10, 15, 18))
+            self.draw_clear()
+            return
         super().draw(show_guard_status)
         if show_guard_status and not (self.modal_open or self.stage_complete or self.caught):
             guard = self.hearing_guard
@@ -417,6 +436,10 @@ class Gallery(CampaignRoom):
             labels["emergency-key"] = "비상열쇠"
         return labels
 
+    def bonus_records(self):
+        return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
+                    "vault-extra" in self.journal.entries))
+
     def draw_clear(self):
         if self.next_room != "ending":
             super().draw_clear()
@@ -426,7 +449,7 @@ class Gallery(CampaignRoom):
         self.ui.small.draw(640, 480, "야간 반출  /  취재 종료", MUTED, "center")
         panel(411, 457, 458, 1, (161, 132, 80))
         self.ui.heading.draw(640, 423, "새벽 전에", LIGHT, "center")
-        count = int(self.progress.bonus_record) + int("gallery-extra" in self.journal.entries) + int("vault-extra" in self.journal.entries)
+        count = self.bonus_records()
         elapsed = int(self.run_stats.elapsed)
         stats = (("현장 시간", f"{elapsed // 60:02}:{elapsed % 60:02}"),
                  ("재시도", str(self.run_stats.retries)), ("보조 기록", f"{count} / 3"))

@@ -165,8 +165,10 @@ class Archive:
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
 
-    def draw(self, reporter, *guards):
+    def draw(self, reporter, *guards, floor_overlay=None):
         self.draw_floor()
+        if floor_overlay is not None:
+            floor_overlay()
         for guard in guards:
             if guard.active:
                 guard.draw_vision(self)

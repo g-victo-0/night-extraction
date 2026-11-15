@@ -46,17 +46,19 @@ class Reporter:
                 self.x, self.y = next_y
 
         moved_x, moved_y = self.x - start[0], self.y - start[1]
-        travelled = math.hypot(moved_x, moved_y)
-        if travelled > 0:
-            self.direction = facing_for(moved_x, moved_y)
-            self.moving = True
-            self.walk_distance += travelled
-            walk = self.atlas["animations"]["walk"]
-            stride = walk["cycleDistance"] / walk["frameCount"]
-            self.frame = int(self.walk_distance / stride) % walk["frameCount"]
+        if moved_x or moved_y:
+            self.animate_travel(moved_x, moved_y)
         else:
             self.direction = facing_for(horizontal, vertical)
             self.stop()
+
+    def animate_travel(self, dx, dy):
+        self.direction = facing_for(dx, dy)
+        self.moving = True
+        self.walk_distance += math.hypot(dx, dy)
+        walk = self.atlas["animations"]["walk"]
+        stride = walk["cycleDistance"] / walk["frameCount"]
+        self.frame = int(self.walk_distance / stride) % walk["frameCount"]
 
     def sprite_key(self):
         action = "walk" if self.moving else "idle"

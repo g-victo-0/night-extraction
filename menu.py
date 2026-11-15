@@ -164,12 +164,18 @@ class Application:
         if event.type == p.SDL_QUIT:
             if self.capture is not None:
                 self.capture.close()
+            if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
+                self.game.finish_ending()
             return False
         if self.screen == "capture":
             if event.type == p.SDL_KEYDOWN and event.key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
                 self.finish_capture()
             return True
         if self.screen == "play":
+            if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
+                if event.type == p.SDL_KEYDOWN and event.key == p.SDLK_SPACE:
+                    self.game.finish_ending()
+                return True
             if event.type in (
                     p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN, p.SDL_MOUSEBUTTONUP):
                 self.game.handle_pointer(event)
