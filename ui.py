@@ -116,7 +116,16 @@ class Interface:
         assets = Path(__file__).parent / "assets"
         self.envelope_image = pico2d.load_image(str(assets / "items/evidence-envelope.png"))
         self.uv_image = pico2d.load_image(str(assets / "items/uv-torch.png"))
+        self.utility_items = {
+            "ampoule": ("질주 앰풀", pico2d.load_image(str(assets / "items/sprint-ampoule.png"))),
+            "decoy": ("소음탄", pico2d.load_image(str(assets / "items/noise-decoy.png"))),
+        }
         self.ledger_image = pico2d.load_image(str(assets / "props/archive-ledgers.png"))
+
+    @staticmethod
+    def item_icon(icon, x, y, width, height):
+        factor = min(width / icon.w, height / icon.h)
+        icon.draw(x, y, icon.w * factor, icon.h * factor)
 
     def key(self, x, y, text, *, paper=False):
         width = max(28, self.small.measure(text)[0] + 14)
@@ -231,20 +240,29 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, has_uv, slot, uv_on, utility=None, boost=0, quiet=False):
-        if not has_uv:
+    def equipment(self, has_uv, slot, uv_on, utilities=None, boost=0, quiet=False):
+        show_utility = utilities is not None
+        if not has_uv and not show_utility:
             frame(20, 20, 184, 34)
             self.small.draw(32, 38, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
             return
-        frame(20, 20, 330 if utility else 190, 91)
+        frame(20, 20, 330 if show_utility else 190, 91)
         self.small.draw(32, 94, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
-        self.uv_image.draw(47, 47, 34, 28)
-        label = "1  UV 켜짐" if uv_on else "1  UV 키트"
-        self.small.draw(73, 49, label, (193, 170, 234) if slot == 0 else MUTED)
-        if utility:
+        if has_uv:
+            self.item_icon(self.uv_image, 47, 47, 34, 28)
+            label = "1  UV 켜짐" if uv_on else "1  UV 키트"
+            self.small.draw(73, 49, label, (193, 170, 234) if slot == 0 else MUTED)
+        else:
+            self.small.draw(32, 49, "1  빈 칸", MUTED)
+        if show_utility:
             panel(201, 36, 1, 31, GOLD)
-            self.small.draw(218, 49, "2  " + utility, LIGHT if slot == 1 else MUTED)
+            if utilities:
+                label, icon = self.utility_items[utilities[0]]
+                self.item_icon(icon, 225, 48, 28, 33)
+                self.small.draw(248, 49, "2  " + label, LIGHT if slot == 1 else MUTED)
+            else:
+                self.small.draw(218, 49, "2  빈 칸", MUTED)
         elif slot == 1:
             self.small.draw(132, 49, "2  빈 칸", MUTED)
         if boost:
@@ -287,7 +305,7 @@ class Interface:
         heading_rule(x + 26, 119, 554)
         self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)
 
-    def bag(self, has_uv, selected, utility=None):
+    def bag(self, has_uv, selected, utilities=()):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
         self.small.draw(916, 554, "Tab / Q 닫기", MUTED, "right")
@@ -299,10 +317,21 @@ class Interface:
                 panel(x + 2, 245, 254, 3, LIGHT)
             self.key(x + 16, 442, str(slot + 1))
             if slot == 0 and has_uv:
-                self.uv_image.draw(x + 129, 362, 106, 87)
+                self.item_icon(self.uv_image, x + 129, 362, 106, 87)
                 self.body.draw(x + 129, 284, "UV 키트", align="center")
+            elif slot == 1 and utilities:
+                label, icon = self.utility_items[utilities[0]]
+                center = x + (80 if len(utilities) > 1 else 129)
+                self.item_icon(icon, center, 362, 100, 108)
+                self.body.draw(center, 284, label, align="center")
+                if len(utilities) > 1:
+                    label, icon = self.utility_items[utilities[1]]
+                    panel(x + 151, 272, 1, 142, (66, 80, 73))
+                    self.small.draw(x + 202, 414, "다음", MUTED, "center")
+                    self.item_icon(icon, x + 202, 362, 65, 65)
+                    self.small.draw(x + 202, 284, label, MUTED, "center")
             else:
-                self.small.draw(x + 129, 354, utility if slot == 1 and utility else "빈 장착 칸", MUTED, "center")
+                self.small.draw(x + 129, 354, "빈 장착 칸", MUTED, "center")
         self.small.draw(364, 190, "R  선택한 도구 사용 · UV는 소모되지 않는다.")
 
     def book_puzzle(self, case, view, selected, transfer, reason, message, actor_x, seen, bank_recorded, uv_on):

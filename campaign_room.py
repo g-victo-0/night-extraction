@@ -81,12 +81,8 @@ class CampaignRoom(Game):
                     self.reserve.hear(flank, lure=True)
                     break
 
-    def utility_label(self):
-        if self.campaign.ampoule:
-            return "질주 앰풀"
-        if self.campaign.decoy:
-            return "소음탄"
-        return "빈 장착 칸"
+    def utility_items(self):
+        return tuple(item for item in ("ampoule", "decoy") if getattr(self.campaign, item))
 
     def use_item(self):
         if self.selected_slot == 0:
@@ -177,7 +173,7 @@ class CampaignRoom(Game):
 
     def draw_modal(self):
         if self.bag_open and not self.journal_open:
-            self.ui.bag(self.progress.uv_owned, self.selected_slot, self.utility_label())
+            self.ui.bag(self.progress.uv_owned, self.selected_slot, self.utility_items())
             return True
         return False
 
@@ -188,7 +184,7 @@ class CampaignRoom(Game):
 
     def draw_equipment(self):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on,
-                          self.utility_label(), self.boost, self.reporter.quiet)
+                          self.utility_items(), self.boost, self.reporter.quiet)
 
     def floor_effect(self):
         if self.campaign.alarm:

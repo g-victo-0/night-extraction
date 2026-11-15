@@ -3,6 +3,16 @@
   "purpose": "Playable archive investigation, modular furniture, UV and ledger puzzle assets",
   "assets": [
     {
+      "file": "items/sprint-ampoule.png",
+      "source": "질주 앰풀 기획 시안의 bag-assembly/sprint-ampoule.png",
+      "preparation": "Reused the transparent pixel-art icon in the live bag and equipment display."
+    },
+    {
+      "file": "items/noise-decoy.png",
+      "source": "소음탄 기획 시안의 items-v7/noise.png",
+      "preparation": "Reused the transparent pixel-art icon in the live bag and equipment display."
+    },
+    {
       "file": "maps/archive-floor.png",
       "reference": "Blue stone archive palette and top-down three-quarter perspective",
       "prompt": "Empty 16:9 library shell. North built-in bookshelves flank a central blue passage. Olive locker against the northwest wall. Panelled side walls, wall lamps, corner plants and a south central locked gate. No freestanding furniture or loose items; leave a broad unobstructed stone floor.",
