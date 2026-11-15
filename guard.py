@@ -18,6 +18,7 @@ class SightGuard:
     SCAN_STEP = 0.85
     ROUTE_STALL_LIMIT = 1.5
     REPATH_INTERVAL = 0.18
+    CHASE_STALL_LIMIT = 0.65
 
     def __init__(self, room, route=None):
         assets = Path(__file__).parent / "assets/sprites"
@@ -35,7 +36,9 @@ class SightGuard:
         self.direction = "down" if self.full_duty else "right"
         self.state, self.route_index = "patrol", 1
         self.suspicion = self.lost_time = self.search_time = 0.0
-        self.search_stall = self.route_stall = self.locker_stall = 0.0
+        self.search_stall = self.route_stall = self.locker_stall = self.chase_stall = 0.0
+        self.forced_sound = 0.0
+        self.last_walkable = (self.x, self.y)
         self.patrol_resume = None
         self.inspection_target = None
         self.path, self.path_goal = [], None
@@ -68,10 +71,14 @@ class SightGuard:
             self.delay = 1.0
             self.moving = False
 
-    def hear(self, position):
-        if self.state == "search" and self.search_time == 0:
+    def hear(self, position, *, lure=False):
+        if self.state == "chase" or (self.forced_sound > 0 and not lure):
+            return
+        if lure:
+            self.forced_sound = 3.0
+        if self.state == "search" and self.search_time == 0 and not lure:
             self.last_seen = position
-        elif self.state in ("patrol", "return"):
+        elif self.state in ("patrol", "return", "search") and (lure or self.state != "search"):
             self.remember_patrol()
             self.begin_search(position)
 
@@ -115,8 +122,9 @@ class SightGuard:
         position = (self.x, self.y)
         self.repath -= dt
         # Keep a valid detour until the moving target has shifted enough to justify replanning.
-        if (self.path_goal is None or
-                (self.path_goal != goal and (self.repath <= 0 or not self.path))):
+        changed = self.path_goal != goal
+        if self.path_goal is None or (changed and (self.repath <= 0 or
+                                                   (not self.path and self.navigator.clear(position, goal)))):
             self.path = self.navigator.path(position, goal)
             self.path_goal = goal
             self.repath = self.REPATH_INTERVAL
@@ -132,11 +140,12 @@ class SightGuard:
             step = min(length, budget, 6)
             nx, ny = self.x + dx / length * step, self.y + dy / length * step
             if not self.navigator.clear((self.x, self.y), (nx, ny)):
-                self.path = []
-                self.path_goal = None
+                if self.repath <= 0:
+                    self.path_goal = None
                 break
             self.face_motion(dx, dy)
             self.x, self.y = nx, ny
+            self.last_walkable = (nx, ny)
             self.distance += step
             self.moving = True
             budget -= step
@@ -150,6 +159,21 @@ class SightGuard:
 
     def update(self, dt, player, room):
         self.moving = False
+        if not self.active:
+            return False
+        self.forced_sound = max(0.0, self.forced_sound - dt)
+        if room.blocks(self.x, self.y):
+            # Recovery for a bad edited spawn or an already invalid position.
+            if not room.blocks(*self.last_walkable):
+                position = self.last_walkable
+            else:
+                position = self.navigator.closest_walkable((self.x, self.y))
+            if position is None:
+                return False
+            self.x, self.y = self.last_walkable = position
+            self.path_goal = None
+        else:
+            self.last_walkable = (self.x, self.y)
         captured = self.update_behavior(dt, player, room)
         if self.moving:
             self.still_time = 0.0
@@ -165,15 +189,18 @@ class SightGuard:
         if self.delay > 0:
             self.delay -= dt
             return False
-        if not player.hidden and math.dist((self.x, self.y), (player.x, player.y)) < 28:
+        if (not player.hidden and math.dist((self.x, self.y), (player.x, player.y)) < 28
+                and room.line_clear((self.x, self.y), (player.x, player.y))):
             return True
         visible = self.can_see(player, room)
         if visible:
             self.lost_time = 0.0
             self.suspicion = min(1.0, self.suspicion + dt / 0.9)
-            if self.suspicion >= 1:
+            if self.suspicion >= 1 and self.state != "chase":
                 self.remember_patrol()
                 self.state = "chase"
+                self.chase_stall = 0
+                self.path_goal = None
             if self.state == "chase":
                 self.last_seen = (player.x, player.y)
         else:
@@ -197,19 +224,23 @@ class SightGuard:
             self.move_to(self.last_seen, 165, dt)
             if visible and math.dist((self.x, self.y), (player.x, player.y)) < 31:
                 return True
-            if not visible and self.lost_time > 1:
+            self.chase_stall = 0.0 if self.moving else self.chase_stall + dt
+            if self.chase_stall >= self.CHASE_STALL_LIMIT:
+                # A target may be visible through a gap too narrow for the guard's feet.
+                self.suspicion = 0.0
+                self.begin_search(self.last_seen)
+            elif not visible and self.lost_time > 1:
                 self.begin_search(self.last_seen)
         elif self.state == "search":
             # Hold the current look direction while confirming a sighting.
-            if not visible or self.search_time == 0:
-                self.search(dt)
+            self.search(dt, hold_facing=visible)
         elif self.state == "return":
             self.return_to_patrol(dt)
         elif not visible:
             self.patrol(dt)
         return False
 
-    def search(self, dt):
+    def search(self, dt, hold_facing=False):
         if self.search_time == 0:
             near = math.dist((self.x, self.y), self.last_seen) < 12
             arrived = (near and self.navigator.clear((self.x, self.y), self.last_seen)
@@ -219,7 +250,8 @@ class SightGuard:
                 return
         self.moving = False
         index = int(self.search_time / self.SCAN_STEP)
-        self.direction = self.SCAN_DIRECTIONS[min(index, len(self.SCAN_DIRECTIONS) - 1)]
+        if not hold_facing or self.search_time == 0:
+            self.direction = self.SCAN_DIRECTIONS[min(index, len(self.SCAN_DIRECTIONS) - 1)]
         self.search_time += dt
         if self.search_time >= len(self.SCAN_DIRECTIONS) * self.SCAN_STEP:
             self.resume_route()
@@ -247,6 +279,8 @@ class SightGuard:
             return
         arrived = self.move_to(self.route[self.route_index], 95, dt)
         self.route_stall = 0.0 if self.moving else self.route_stall + dt
+        if self.route_stall >= 0.5 and not arrived and self.repath <= 0:
+            self.path_goal = None
         if arrived or self.route_stall >= self.ROUTE_STALL_LIMIT:
             self.route_index = (self.route_index + 1) % len(self.route)
             self.route_stall = 0.0

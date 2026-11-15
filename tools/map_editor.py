@@ -10,7 +10,7 @@ from PIL import Image, ImageTk
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, footprint, object_size
+from map_geometry import FOOT_HALF_DEPTH, FOOT_HALF_WIDTH, feet_overlap, footprint, object_size
 
 ROOT = PROJECT / "assets"
 ROOMS = {"서고": "archive", "복원실": "restoration", "감시회랑": "gallery", "기밀문서고": "vault"}
@@ -228,11 +228,19 @@ class Editor:
         if right - left < 40 or top - bottom < 40:
             messagebox.showwarning("이동 경계", "이동 경계의 폭과 높이는 각각 40 이상이어야 합니다.")
             return
+        obstacles = self.data["fixedObstacles"] + [
+            footprint(entry) for layer in ("furniture", "locker", "stations")
+            for entry in self.entries(layer) if "footprint" in entry
+        ]
         for key in ("spawn", "returnSpawn", *PATROLS):
             if any(not (left + FOOT_HALF_WIDTH <= x <= right - FOOT_HALF_WIDTH
                         and bottom + FOOT_HALF_DEPTH <= y <= top - FOOT_HALF_DEPTH)
                    for x, y in self.entries(key)):
                 messagebox.showwarning("이동 경계", f"{LAYERS[key][0]} 위치가 이동 경계 밖에 있습니다.")
+                return
+            if any(feet_overlap(x, y, obstacle)
+                   for x, y in self.entries(key) for obstacle in obstacles):
+                messagebox.showwarning("충돌 영역", f"{LAYERS[key][0]} 위치가 가구나 벽과 겹칩니다.")
                 return
         temporary = self.path.with_suffix(".tmp")
         try:

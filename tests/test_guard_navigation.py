@@ -109,3 +109,34 @@ class GuardNavigationTests(unittest.TestCase):
         self.assertFalse(room.blocks(*b))
         self.assertFalse(room.movement_clear(a, b))
         self.assertTrue(room.movement_clear((287, 310), (287, 420)))
+
+
+    def test_guard_recovers_from_an_invalid_position_without_staying_in_the_wall(self):
+        self.guard.update(.05, self.player, self.room)
+        anchor = (self.guard.x, self.guard.y)
+        self.guard.x, self.guard.y = 835, 510
+        self.assertTrue(self.room.blocks(835, 510))
+        self.step()
+        self.assertLess(math.dist((self.guard.x, self.guard.y), anchor), 5)
+        for _ in range(30):
+            self.step()
+        self.assertGreater(math.dist((self.guard.x, self.guard.y), anchor), 100)
+
+    def test_blocked_chase_enters_a_bounded_search(self):
+        self.guard.x, self.guard.y, self.guard.direction = 835, 430, "up"
+        self.guard.state = "chase"
+        self.guard.last_seen = (835, 510)
+        self.guard.suspicion = 1
+        with patch.object(self.guard, "can_see", return_value=True):
+            with patch.object(self.guard.navigator, "path", return_value=[]):
+                for _ in range(20):
+                    self.step()
+                    if self.guard.state == "search":
+                        break
+        self.assertEqual(self.guard.state, "search")
+        self.assertLess(self.guard.suspicion, 1)
+
+    def test_lure_is_not_overwritten_by_a_passers_footsteps(self):
+        self.guard.hear((311, 410), lure=True)
+        self.guard.hear((510, 510))
+        self.assertEqual(self.guard.last_seen, (311, 410))

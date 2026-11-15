@@ -17,6 +17,10 @@ class Navigator:
         }
         self.edges = {}
 
+    def closest_walkable(self, position):
+        return min((point for point in self.nodes if not self.room.blocks(*point)),
+                   key=lambda point: (math.dist(point, position), point), default=None)
+
     def clear(self, start, end):
         return self.room.movement_clear(start, end)
 
