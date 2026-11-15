@@ -1,6 +1,5 @@
 """Shared late campaign gameplay, detection and alarm feedback."""
 from dataclasses import dataclass
-import math
 
 import pico2d as p
 
@@ -23,6 +22,10 @@ class Campaign:
 
 
 class CampaignRoom(Game):
+    FOOTSTEP_RADIUS = 158
+    QUIET_FOOTSTEP_RADIUS = 60
+    LOUD_NOISE_RADIUS = 425
+
     def __init__(self, previous, layout, campaign):
         super().__init__(room=Archive(layout))
         self.progress = previous.progress
@@ -35,6 +38,7 @@ class CampaignRoom(Game):
         self.sound_at = None
         self.returning = False
         self.hearing_guard = None
+        self.footsteps_audible = False
         self.reserve = None
         if self.room.layout.get("hearingPatrol"):
             self.hearing_guard = SightGuard(self.room, self.room.layout["hearingPatrol"])
@@ -55,6 +59,7 @@ class CampaignRoom(Game):
             self.reporter.x, self.reporter.y = self.room.layout["returnSpawn"]
             self.reporter.direction = "down"
         self.boost = 0
+        self.footsteps_audible = False
         self.notify(f"{self.room.name}에서 다시 시도한다. 확보한 기록과 물건은 그대로다.")
 
     def reinforcement(self):
@@ -65,8 +70,8 @@ class CampaignRoom(Game):
 
     def noise(self, position):
         self.sound_at, self.noise_time = position, 3
-        if self.hearing_guard:
-            self.hearing_guard.hear(position, lure=True)
+        if self.hearing_guard and self.hearing_guard.hears(position, self.LOUD_NOISE_RADIUS):
+            self.hearing_guard.investigate_sound(position, lure=True)
         if self.reserve:
             x, y = position
             # A second responder checks the other side of the sound source.
@@ -112,12 +117,14 @@ class CampaignRoom(Game):
     def update_guards(self, dt):
         guard = self.hearing_guard
         player = self.reporter
-        hearing_range = 60 if player.quiet else 158
-        if guard and player.moving and not player.hidden and not self.modal_open:
+        if guard:
             position = (player.x, player.y)
-            origin = (guard.x, guard.y)
-            if math.dist(origin, position) < hearing_range and self.room.line_clear(origin, position):
-                guard.hear(position)
+            radius = self.QUIET_FOOTSTEP_RADIUS if player.quiet else self.FOOTSTEP_RADIUS
+            audible = (player.moving and not player.hidden and not self.modal_open
+                       and guard.hears(position, radius))
+            if audible and not self.footsteps_audible:
+                guard.investigate_sound(position)
+            self.footsteps_audible = audible
         return super().update_guards(dt)
 
     def update(self, dt, horizontal, vertical):
@@ -187,8 +194,8 @@ class CampaignRoom(Game):
         if self.campaign.alarm:
             alarm_lighting(self.room, self.alarm_time)
 
-    def draw(self, show_guard_status=True):
-        super().draw(show_guard_status)
+    def draw(self):
+        super().draw()
         if self.campaign.alarm and not self.stage_complete:
             frame(559, 669, 162, 29, (35, 27, 24))
             panel(569, 680, 4, 6, (193, 104, 65))

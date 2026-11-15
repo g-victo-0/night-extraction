@@ -16,6 +16,8 @@ class SightGuard:
     HALF_ANGLE = math.radians(40)
     SCAN_DIRECTIONS = ("up", "right", "down", "left")
     SCAN_STEP = 0.85
+    SCAN_DURATION = len(SCAN_DIRECTIONS) * SCAN_STEP
+    SOUND_CHECK_TIME = 0.45
     ROUTE_STALL_LIMIT = 1.5
     REPATH_INTERVAL = 0.18
     CHASE_STALL_LIMIT = 0.65
@@ -37,6 +39,7 @@ class SightGuard:
         self.direction = "down" if self.full_duty else "right"
         self.state, self.route_index = "patrol", 1
         self.suspicion = self.lost_time = self.search_time = 0.0
+        self.search_duration = self.SCAN_DURATION
         self.search_stall = self.route_stall = self.locker_stall = self.chase_stall = 0.0
         self.forced_sound = 0.0
         self.last_walkable = (self.x, self.y)
@@ -87,9 +90,18 @@ class SightGuard:
         if self.state == "patrol":
             self.patrol_resume = (self.x, self.y)
 
-    def begin_search(self, position):
+    def hears(self, position, radius):
+        return self.active and math.dist((self.x, self.y), position) <= radius
+
+    def investigate_sound(self, position, *, lure=False):
+        if self.state in ("patrol", "return") or (lure and self.state == "search"):
+            self.remember_patrol()
+            self.begin_search(position, duration=self.SOUND_CHECK_TIME)
+
+    def begin_search(self, position, *, duration=SCAN_DURATION):
         self.state, self.last_seen = "search", position
         self.search_time = self.search_stall = 0.0
+        self.search_duration = duration
         self.path_goal = None
 
     def resume_route(self):
@@ -256,11 +268,11 @@ class SightGuard:
             if not arrived and self.search_stall < 0.65:
                 return
         self.moving = False
-        index = int(self.search_time / self.SCAN_STEP)
-        if not hold_facing or self.search_time == 0:
+        if self.search_duration == self.SCAN_DURATION and (not hold_facing or self.search_time == 0):
+            index = int(self.search_time / self.SCAN_STEP)
             self.direction = self.SCAN_DIRECTIONS[min(index, len(self.SCAN_DIRECTIONS) - 1)]
         self.search_time += dt
-        if self.search_time >= len(self.SCAN_DIRECTIONS) * self.SCAN_STEP:
+        if self.search_time >= self.search_duration:
             self.resume_route()
 
     def return_to_patrol(self, dt):

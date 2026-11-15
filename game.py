@@ -491,12 +491,10 @@ class Game:
     def floor_effect(self):
         pass
 
-    def draw(self, show_guard_status=True):
+    def draw(self):
         self.room.draw(self.reporter, *self.guards, floor_overlay=self.floor_effect)
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
-        if show_guard_status:
-            self.ui.guard_status(self.guards)
         self.draw_noise()
         if self.stage_complete:
             if self.next_room in BACKTRACK_DESTINATIONS:

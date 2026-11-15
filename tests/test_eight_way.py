@@ -64,3 +64,42 @@ class EightWayTests(unittest.TestCase):
         player.quiet = False
         gallery.update(.05, 1, 0)
         self.assertEqual(guard.state, "search")
+
+    def test_guard_checks_first_sound_once_without_tracking_continuous_steps(self):
+        gallery = Gallery(Game())
+        guard = gallery.hearing_guard
+        gallery.guard.active = False
+        guard.x, guard.y, guard.direction, guard.delay = 1190, 330, "right", 0
+        player = gallery.reporter
+        player.x, player.y, player.moving = 1070, 330, True
+        origin = (guard.x, guard.y)
+        with patch.object(gallery.room, "line_clear", return_value=False):
+            gallery.update_guards(.05)
+            self.assertEqual(guard.state, "search")
+            self.assertEqual(guard.last_seen, (1070, 330))
+            player.x, player.y = 1115, 385
+            for _ in range(70):
+                self.assertFalse(gallery.update_guards(.05))
+                self.assertEqual(guard.last_seen, (1070, 330))
+                if guard.state == "patrol":
+                    break
+            self.assertEqual(guard.state, "patrol")
+            self.assertLess(math.dist((guard.x, guard.y), origin), 1)
+            for _ in range(6):
+                gallery.update_guards(.05)
+                self.assertEqual(guard.state, "patrol")
+            player.moving = False
+            gallery.update_guards(.05)
+            player.moving = True
+            gallery.update_guards(.05)
+            self.assertEqual(guard.last_seen, (1115, 385))
+
+    def test_loud_noise_must_be_within_guard_radius(self):
+        gallery = Gallery(Game())
+        guard = gallery.hearing_guard
+        guard.x, guard.y = 1190, 330
+        gallery.noise((1190 - gallery.LOUD_NOISE_RADIUS - 1, 330))
+        self.assertEqual(guard.state, "patrol")
+        gallery.noise((1190 - gallery.LOUD_NOISE_RADIUS, 330))
+        self.assertEqual(guard.state, "search")
+        self.assertEqual(guard.last_seen, (1190 - gallery.LOUD_NOISE_RADIUS, 330))

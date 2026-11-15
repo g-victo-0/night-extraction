@@ -250,30 +250,6 @@ class Interface:
         if boost:
             panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
 
-    def guard_status(self, guards):
-        occupied = []
-        for guard in guards:
-            if not guard.active or (guard.state == "patrol" and guard.suspicion < .05):
-                continue
-            label = {"patrol": "의심", "chase": "추격", "search": "수색", "return": "복귀"}[guard.state]
-            if guard.known_locker and guard.search_time > 0:
-                label = "확인"
-            color = (243, 156, 118) if guard.state == "chase" else LIGHT
-            x = min(1243, max(37, guard.x * SCALE))
-            foot = guard.y * SCALE
-            y = foot + 85 if foot + 85 < 634 else foot - 24
-            # When two guards meet, give each caption a separate row.
-            y = next((row for row in (y, y - 26, y + 26, y - 52, y + 52)
-                      if 84 <= row <= 632 and not any(abs(px-x) < 70 and abs(py-row) < 24
-                                                      for px, py in occupied)), None)
-            if y is None:
-                continue
-            occupied.append((x, y))
-            panel(x - 27, y - 11, 54, 23, (15, 22, 25), 232)
-            self.small.draw(x, y + 1, label, color, "center")
-            if guard.suspicion > 0:
-                panel(x - 27, y - 11, round(54 * guard.suspicion), 2, color)
-
     def hidden_locker(self, locker):
         x, y = locker.x * SCALE + 38, locker.y * SCALE - 50
         frame(x, y, 166, 60)

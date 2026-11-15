@@ -57,9 +57,9 @@ class Vault(CampaignRoom):
         if self.intro.update(dt):
             self.finish_intro()
 
-    def draw(self, show_guard_status=True):
+    def draw(self):
         if self.intro is None:
-            super().draw(show_guard_status)
+            super().draw()
         else:
             self.intro.draw()
 
