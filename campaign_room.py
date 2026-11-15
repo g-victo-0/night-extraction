@@ -159,6 +159,9 @@ class CampaignRoom(Game):
         for name, label in self.map_labels().items():
             item = self.targets[name]
             self.ui.map_label(x + item.x * factor, y + item.y * factor + 13, label)
+        passage = self.room.south_passage
+        if passage:
+            self.ui.map_label(x + passage.x * factor, y + passage.y * factor, "이전 구역")
         panel(x + self.reporter.x * factor - 4, y + self.reporter.y * factor - 4, 8, 8, (245, 207, 123))
         self.ui.small.draw(244, 108, "금색 표시 · 내 위치", MUTED)
 

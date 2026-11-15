@@ -74,7 +74,7 @@ def diffuse_glow(x, y, radius, color, opacity):
 def alarm_lighting(room, elapsed, strength=1):
     """Cast the alarm lights from the doorway jambs onto the nearby floor."""
     gate = room.north_door
-    south = next((station for station in room.stations if station.name == "south-passage"), None)
+    south = room.south_passage
     doors = [(gate.x, min(gate.y + 18, 815), -1)]
     if south is not None:
         doors.append((south.x, south.y + 8, 1))

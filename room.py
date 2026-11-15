@@ -65,9 +65,11 @@ class Archive:
         self.locker = self.load_point("wall-locker", self.layout["locker"])
         self.north_door = self.load_point("north-door", self.layout["exit"])
         self.stations = [self.load_point(data["id"], data) for data in self.layout.get("stations", [])]
+        self.south_passage = next((point for point in self.stations if point.name == "south-passage"), None)
         interactable = [item for item, data in zip(self.furniture, self.layout["furniture"])
                         if data.get("interaction", True)]
-        self.targets = [*interactable, self.locker, self.north_door, *self.stations]
+        self.targets = [*interactable, self.locker, self.north_door,
+                        *(point for point in self.stations if point is not self.south_passage)]
         self.obstacles.extend(footprint(data) for data in (
             self.layout["locker"], *self.layout.get("stations", [])) if "footprint" in data)
         self.targets.sort(key=lambda item: item.y)
@@ -161,6 +163,14 @@ class Archive:
         x, y = start
         dx, dy = end[0] - x, end[1] - y
         return not any(feet_cross(x, y, dx, dy, rect) for rect in self.obstacles)
+
+    def crossed_south_passage(self, start, end):
+        passage = self.south_passage
+        if passage is None or not end[1] < passage.y <= start[1]:
+            return False
+        fraction = (start[1] - passage.y) / (start[1] - end[1])
+        crossing_x = start[0] + (end[0] - start[0]) * fraction
+        return abs(crossing_x - passage.x) <= passage.width / 2
 
     def draw_background(self):
         self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)

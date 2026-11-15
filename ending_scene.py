@@ -1,6 +1,7 @@
 """The east gate escape and the reporter's first edition."""
 
 from effects import alarm_lighting
+from escape_gate import draw_east_gate
 from room import SCALE, WIDTH
 from scene_camera import SceneCamera
 from ui import INK, LIGHT, MUTED, PAPER, Text, panel
@@ -17,7 +18,7 @@ def ramp(time, start, end):
 
 class EndingScene:
     DURATION = 6.8
-    GATE_READY = 1.30
+    GATE_READY = 1.18
     WORLD_CUT = 3.02
 
     def __init__(self, game, gate):
@@ -36,10 +37,11 @@ class EndingScene:
 
     def update(self, dt):
         self.time += dt
-        align = ramp(self.time, 0.0, .46)
-        travel = max(0.0, min(1.0, (self.time - self.GATE_READY) / 1.30))
-        x = self.start[0] + (WIDTH + 52 - self.start[0]) * travel
-        y = self.start[1] + (self.gate.y - self.start[1]) * align
+        align = ramp(self.time, 0.0, .47)
+        approach_x = max(self.start[0], self.gate.x - 31)
+        travel = max(0.0, min(1.0, (self.time - self.GATE_READY) / 1.26))
+        x = self.start[0] + (approach_x - self.start[0]) * align + (WIDTH + 52 - approach_x) * travel
+        y = self.start[1] + (self.gate.y - 11 - self.start[1]) * align
         dx, dy = x - self.reporter.x, y - self.reporter.y
         self.reporter.x, self.reporter.y = x, y
         if dx or dy:
@@ -55,28 +57,6 @@ class EndingScene:
                     guard.move_to((self.gate.x - 132 - 20 * index,
                                    self.gate.y - 54 + 61 * index), 156, step)
         return self.time >= self.DURATION
-
-    def draw_gate(self):
-        opening = ramp(self.time, .52, self.GATE_READY)
-        if not opening:
-            return
-        # Replace the thin painted gate with adjacent corridor floor, then retract its bar
-        # into the upper jamb. The pixel crop is aligned to gallery-floor.png.
-        floor = self.game.room.image
-        bottom, width, height = 422, 23, 104
-        floor.clip_draw(1596, bottom, width, height,
-                        (1571 + width / 2) * SCALE, (bottom + height / 2) * SCALE,
-                        width * SCALE, height * SCALE)
-        if opening < 1:
-            lifted = bottom + height * opening
-            panel(1581 * SCALE, lifted * SCALE, 3, (bottom + height - lifted) * SCALE,
-                  (31, 27, 22))
-            panel(1582 * SCALE, lifted * SCALE, 1, (bottom + height - lifted) * SCALE,
-                  (153, 131, 88))
-            latch = lifted + height / 2
-            if latch + 7 < bottom + height:
-                panel(1576 * SCALE, (latch - 5) * SCALE, 9, 8, (114, 67, 29))
-                panel(1577 * SCALE, latch * SCALE, 6, 3, (219, 157, 67))
 
     def draw(self):
         if self.time < self.WORLD_CUT:
@@ -98,7 +78,7 @@ class EndingScene:
         panel(0, 0, 1280, 720, NIGHT, 255 * ramp(self.time, 2.37, self.WORLD_CUT))
 
     def draw_exit_floor(self):
-        self.draw_gate()
+        draw_east_gate(self.game.room, self.gate, ramp(self.time, .42, self.GATE_READY))
         if self.game.campaign.alarm:
             alarm_lighting(self.game.room, self.game.alarm_time + self.time)
 

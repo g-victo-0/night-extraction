@@ -6,6 +6,7 @@ import pico2d as p
 from campaign_clues import EVIDENCE_FIELDS, SEAL, SHIPMENTS, correct_evidence, matches_report
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
+from escape_gate import draw_east_gate
 from restoration import inside
 from room import ASSETS, SCALE
 from ui import LIGHT, MUTED, frame, heading_rule, panel
@@ -24,7 +25,6 @@ LABELS = {
     "escape-door": ("동쪽 비상문", "비상문 열기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("북문 검문기", "승인서 제시"),
-    "south-passage": ("복원실로 이어지는 통로", "복원실로 돌아가기"),
 }
 # Stroke positions are local to each of the three strips of the same digit.
 STROKES = (
@@ -36,6 +36,8 @@ PIECES = (2, 0, 1)
 
 
 class Gallery(CampaignRoom):
+    return_destination = "restoration-return"
+
     def __init__(self, previous):
         super().__init__(previous, "gallery", Campaign())
         self.shift_seen = self.door_seen = self.seal_seen = False
@@ -145,8 +147,6 @@ class Gallery(CampaignRoom):
                 self.read("북문 승인서", "승인서를 확보했다. 북문에서 제시한 뒤 검문이 끝날 때까지 사물함에 숨자.")
         elif name == "north-door":
             self.checkpoint()
-        elif name == "south-passage":
-            self.complete("restoration-return")
         elif name == "supplies":
             if self.supplies_taken:
                 self.notify("보급함은 비어 있다.")
@@ -415,6 +415,10 @@ class Gallery(CampaignRoom):
             return True
         return super().draw_modal()
 
+    def floor_effect(self):
+        draw_east_gate(self.room, self.targets["escape-door"])
+        super().floor_effect()
+
     def draw(self, show_guard_status=True):
         if self.ending_scene is not None:
             self.ending_scene.draw()
@@ -430,7 +434,7 @@ class Gallery(CampaignRoom):
             self.ui.small.draw(x, y - 16, "청각 경비", (177, 205, 222), "center")
 
     def map_labels(self):
-        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문", "south-passage": "복원실",
+        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문",
                   "shift-log": "교대", "door-log": "문 기록", "seal-copy": "봉인"}
         if self.campaign.key_hint and not self.campaign.key:
             labels["emergency-key"] = "비상열쇠"

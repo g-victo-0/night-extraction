@@ -23,6 +23,8 @@ class RunStats:
 
 
 class Game:
+    return_destination = None
+
     def __init__(self, seed=None, room=None):
         self.room = room if room is not None else Archive()
         self.reporter = Reporter(self.room.spawn)
@@ -393,7 +395,11 @@ class Game:
             return
         self.run_stats.elapsed += dt
         if not self.modal_open and not self.reporter.hidden:
+            start = self.reporter.x, self.reporter.y
             self.reporter.update(dt, horizontal, vertical, self.room)
+            if self.return_destination and self.room.crossed_south_passage(start, (self.reporter.x, self.reporter.y)):
+                self.complete(self.return_destination)
+                return
         if self.update_guards(dt):
             self.fail("경비에게 발각됐다")
             return

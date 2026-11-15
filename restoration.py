@@ -24,7 +24,6 @@ LABELS = {
     "conservation-bench": ("오른쪽 보존대", "인계 기록 읽기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("감시회랑 북문", "리더 확인"),
-    "south-passage": ("서고로 이어지는 통로", "서고로 돌아가기"),
 }
 CARD_SLOTS = ((975, 361, 90, 88), (975, 273, 90, 88))
 PIECE_SLOTS = ((724, 373, 142, 76), (724, 275, 142, 76))
@@ -75,6 +74,8 @@ class Workshop(Archive):
 
 
 class Restoration(Game):
+    return_destination = "archive-return"
+
     def __init__(self, previous):
         super().__init__(room=Workshop())
         self.progress = previous.progress
@@ -202,8 +203,6 @@ class Restoration(Game):
                 self.dial_open = True
         elif item.name == "wall-locker":
             self.hide_in_locker()
-        elif item.name == "south-passage":
-            self.complete("archive-return")
         elif item.name == "north-door":
             if self.rehearsal or (self.badge and not self.room.power):
                 self.complete("gallery")

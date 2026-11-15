@@ -15,13 +15,14 @@ LABELS = {
     "vault-map": ("입구 도면함", "도면 조사"),
     "lockbox": ("잠금 수납장", "출입증 제시"),
     "vault-bonus": ("보존 상자", "보조 기록 조사"),
-    "south-passage": ("감시회랑", "남쪽 통로로 돌아가기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("기밀 금고", "봉인 해제"),
 }
 
 
 class Vault(CampaignRoom):
+    return_destination = "gallery-return"
+
     def __init__(self, previous):
         super().__init__(previous, "vault", previous.campaign)
         self.code = random.sample(range(len(SYMBOLS)), 3)
@@ -142,8 +143,6 @@ class Vault(CampaignRoom):
                 self.read("기밀 금고", "세 자리의 봉인 표식이 필요하다.", "정비함의 단서를 확인하자.")
             else:
                 self.open_special("vault", "세 표식의 순서를 맞춘다.")
-        elif name == "south-passage":
-            self.complete("gallery-return")
 
     def special_key(self, key):
         if key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
@@ -233,7 +232,7 @@ class Vault(CampaignRoom):
 
     def map_labels(self):
         return {"north-door": "금고", "wall-locker": "사물함", "uv-mark": "정비함",
-                "lockbox": "근무일지", "south-passage": "감시회랑"}
+                "lockbox": "근무일지"}
 
     def draw_clear(self):
         frame(335, 235, 610, 247)
