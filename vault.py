@@ -44,7 +44,8 @@ class Vault(CampaignRoom):
             guard.path_goal = None
             guard.moving = False
         self.reporter.direction = "down"
-        message = "남쪽 통로로 돌아가자." if self.campaign.key_hint else "북동쪽 수납장의 근무일지를 확인하자."
+        message = ("남쪽 통로로 돌아가자." if self.rehearsal or self.campaign.key_hint else
+                   "북동쪽 수납장의 근무일지를 확인하자.")
         self.notify(message)
 
     def update(self, dt, horizontal, vertical):
@@ -67,6 +68,8 @@ class Vault(CampaignRoom):
         self.retry()
 
     def objective(self):
+        if self.rehearsal:
+            return "남쪽 통로로 감시회랑 귀환" if self.campaign.documents else "북쪽 금고에서 기밀문서 회수"
         if self.campaign.documents:
             return "남쪽 통로로 감시회랑 귀환" if self.campaign.key_hint else "북동쪽 수납장에서 근무일지 확인"
         if self.safe_open:
@@ -76,8 +79,8 @@ class Vault(CampaignRoom):
     def interaction_text(self, item):
         if item.name == "north-door" and self.campaign.documents:
             return "기밀 금고", "금고 확인"
-        if item.name == "north-door" and self.safe_open:
-            return "열린 금고", "기밀문서 회수"
+        if item.name == "north-door" and (self.rehearsal or self.safe_open):
+            return "열린 금고" if self.safe_open else "기밀 금고", "기밀문서 회수"
         return LABELS[item.name]
 
     def reveal_mark(self):
@@ -134,7 +137,8 @@ class Vault(CampaignRoom):
         elif name == "north-door":
             if self.campaign.documents:
                 self.read("기밀 금고", "기밀문서는 이미 확보했다.")
-            elif self.safe_open:
+            elif self.rehearsal or self.safe_open:
+                self.safe_open = True
                 self.take_documents()
             elif not self.known:
                 self.read("기밀 금고", "세 자리의 봉인 표식이 필요하다.", "정비함의 단서를 확인하자.")

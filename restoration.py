@@ -79,8 +79,10 @@ class Restoration(Game):
         self.progress = previous.progress
         self.run_stats = previous.run_stats
         self.journal = previous.journal
+        entry = ("서고 북문을 지나 복원실에 들어왔다." if previous.rehearsal
+                 else "서고에서 확보한 북문 개방표로 복원실에 들어왔다.")
         self.record("restoration-entry", "복원실 진입",
-                    ("서고에서 확보한 북문 개방표로 복원실에 들어왔다.",
+                    (entry,
                      "감시회랑으로 가려면 경비 출입증과 안전한 통로가 필요하다."))
         self.fragments = set()
         self.fitted = set()
@@ -112,6 +114,8 @@ class Restoration(Game):
         self.notify("복원실 입구로 돌아왔다. 조사한 내용은 남아 있다.")
 
     def objective(self):
+        if self.rehearsal:
+            return "북문으로 감시회랑 진입"
         if not self.switch_known:
             return "입구 정비 문서 조사"
         if self.room.power:
@@ -127,8 +131,11 @@ class Restoration(Game):
         title, label = LABELS[item.name]
         if item.name == "switch" and self.cover_open and self.room.power:
             label = "함정 전원 차단"
-        if item.name == "north-door" and self.badge:
-            label = "출입증 제시"
+        if item.name == "north-door":
+            if self.rehearsal:
+                label = "문 열기"
+            elif self.badge:
+                label = "출입증 제시"
         if item.name in FRAGMENT_SOURCES and FRAGMENT_SOURCES[item.name] in self.fragments:
             label = "보관 기록 다시 보기"
         if item.name == "workbench" and len(self.fragments) == 2 and not self.badge:
@@ -195,7 +202,7 @@ class Restoration(Game):
         elif item.name == "wall-locker":
             self.hide_in_locker()
         elif item.name == "north-door":
-            if self.badge and not self.room.power:
+            if self.rehearsal or (self.badge and not self.room.power):
                 self.stage_complete = True
                 self.reporter.stop()
                 self.uv_on = False
@@ -269,7 +276,7 @@ class Restoration(Game):
     def update(self, dt, horizontal, vertical):
         self.room.pulse += dt
         super().update(dt, horizontal, vertical)
-        if not self.caught and not self.stage_complete and not self.reporter.hidden:
+        if not (self.rehearsal or self.caught or self.stage_complete or self.reporter.hidden):
             if self.room.trap_at(self.reporter.x, self.reporter.y):
                 self.notice = "함정이 작동했다"
                 self.fail(self.notice)

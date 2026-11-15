@@ -40,6 +40,7 @@ class Game:
         self.journal_index = self.selected_book = self.selected_slot = 0
         self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
         self.uv_on = False
+        self.rehearsal = False
         self.caught = self.stage_complete = False
         self.capturing_guard = None
         self.capture_reason = ""
@@ -114,7 +115,7 @@ class Game:
         elif item.name == "south-locked":
             self.read("잠긴 남문", "자정에 잠긴 문이다. 북쪽 복원실로 갈 길을 찾아야 한다.")
         elif item.name == "north-door":
-            if self.progress.north_code_found:
+            if self.rehearsal or self.progress.north_code_found:
                 self.stage_complete = True
                 self.complete_time = 0.0
                 self.reporter.stop()
@@ -341,6 +342,8 @@ class Game:
         return True
 
     def objective(self):
+        if self.rehearsal:
+            return "북문으로 복원실 진입"
         if self.progress.north_code_found:
             return "북문에서 개방표 제시"
         if self.progress.catalogue_read and self.progress.uv_clue_read:
@@ -389,7 +392,7 @@ class Game:
 
     def update_guards(self, dt):
         for guard in self.guards:
-            if guard.update(dt, self.reporter, self.room):
+            if guard.update(dt, self.reporter, self.room) and not self.rehearsal:
                 self.capturing_guard = guard
                 return True
         return False
@@ -420,6 +423,8 @@ class Game:
         if item.name == "south-locked":
             return "잠긴 남문", "문 살펴보기"
         if item.name == "north-door":
+            if self.rehearsal:
+                return names[item.name], "문 열기"
             return names[item.name], "개방표 제시" if self.progress.north_code_found else "문 살펴보기"
         if item.name == "northwest-books" and self.progress.catalogue_read and not self.progress.bonus_record:
             return "정리표 뒤쪽", "덧댄 서류 조사"

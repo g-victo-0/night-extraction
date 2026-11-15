@@ -80,6 +80,8 @@ class Gallery(CampaignRoom):
         self.drag = None
 
     def objective(self):
+        if self.rehearsal:
+            return "동쪽 비상문으로 탈출" if self.returning else "북문으로 기밀문서고 진입"
         if self.returning:
             if not self.campaign.key_hint:
                 return "문서고 근무일지 확인"
@@ -98,7 +100,7 @@ class Gallery(CampaignRoom):
         if item.name == "north-door":
             if self.returning:
                 return "기밀문서고", "문서고로 돌아가기"
-            if self.check == "passed":
+            if self.rehearsal or self.check == "passed":
                 return "북문", "문서고 진입"
             if self.check == "waiting":
                 return "북문 검문기", "검문 상태 확인"
@@ -169,7 +171,7 @@ class Gallery(CampaignRoom):
             self.record("escape-key", "비상열쇠", ("근무일지에 적힌 중앙 서가 하단에서 찾았다.",))
             self.notify("비상열쇠 확보 · 동쪽 비상문으로 이동")
         elif name == "escape-door":
-            if self.campaign.documents and self.campaign.key:
+            if self.campaign.documents and (self.rehearsal or self.campaign.key):
                 self.complete("ending")
                 self.ending_scene = EndingScene(self, item)
             else:
@@ -190,6 +192,8 @@ class Gallery(CampaignRoom):
     def checkpoint(self):
         if self.returning:
             self.complete("vault-return")
+        elif self.rehearsal:
+            self.complete("vault")
         elif not self.permit:
             self.read("북문 검문기", "기밀문서고 출입 승인서가 필요하다.")
         elif self.check == "passed":

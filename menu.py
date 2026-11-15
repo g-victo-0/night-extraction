@@ -28,6 +28,7 @@ CONTROLS = (
     ("Caps Lock", "찾은 지도 펼치기"),
     ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
     ("Esc", "열린 창 닫기 · 일시정지"),
+    ("F1", "리허설 켜기 / 끄기 · 무적 · 문 잠금 생략"),
 )
 
 
@@ -116,6 +117,20 @@ class Application:
         self.capture = None
         self.show("game_over")
 
+    def toggle_rehearsal(self):
+        game = self.game
+        if self.screen == "capture":
+            self.finish_capture()
+        if self.screen == "game_over":
+            game.rehearsal = True
+            game.retry()
+            self.show("play")
+        else:
+            game.rehearsal = not game.rehearsal
+            if game.rehearsal:
+                game.close_panels()
+        game.notify("리허설 모드 · 켜짐" if game.rehearsal else "리허설 모드 · 꺼짐")
+
     def back(self):
         if self.screen == "game_over":
             self.reset_to_title()
@@ -167,6 +182,11 @@ class Application:
             if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
                 self.game.finish_ending()
             return False
+        if (event.type == p.SDL_KEYDOWN and event.key == p.SDLK_F1
+                and self.screen in ("play", "capture", "game_over")
+                and getattr(self.game, "next_room", None) != "ending"):
+            self.toggle_rehearsal()
+            return True
         if self.screen == "capture":
             if event.type == p.SDL_KEYDOWN and event.key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
                 self.finish_capture()
@@ -225,8 +245,13 @@ class Application:
         return True
 
     def advance(self):
+        rehearsal = self.game.rehearsal
         destination = getattr(self.game, "next_room", None)
         if type(self.game) is Game:
+            # The vault uses this kit even if rehearsal is switched off after the archive.
+            if rehearsal and not self.game.progress.uv_owned:
+                self.game.progress.uv_owned = True
+                self.game.record("uv", "UV 키트", ("리허설 진입 장비. 1번 장착 칸에서 R로 사용한다.",))
             self.game = Restoration(self.game)
         elif isinstance(self.game, Restoration):
             self.gallery = self.game = Gallery(self.game)
@@ -238,6 +263,9 @@ class Application:
         elif destination == "vault-return":
             self.vault.reenter()
             self.game = self.vault
+        self.game.rehearsal = rehearsal
+        if rehearsal:
+            self.game.toast_time = 0
 
     def sync_alarm(self):
         campaign = getattr(self.game, "campaign", None)
@@ -267,6 +295,9 @@ class Application:
             if self.game.caught:
                 self.capture = CaptureScene(self.game)
                 self.show("capture")
+            elif (self.game.rehearsal and self.game.stage_complete and self.game.complete_time >= .9
+                  and getattr(self.game, "next_room", None) != "ending"):
+                self.advance()
         elif self.screen == "capture" and self.capture.update(dt):
             self.finish_capture()
         self.sync_alarm()
@@ -294,6 +325,9 @@ class Application:
         elif self.settings.brightness == 2:
             panel(0, 0, 1280, 720, (220, 226, 225), 26)
         if self.screen == "play":
+            if self.game.rehearsal and not (self.game.modal_open or self.game.stage_complete):
+                frame(22, 615, 154, 28)
+                self.small.draw(99, 630, "F1   리허설", ACCENT, "center")
             return
         if self.screen == "title":
             self.draw_title()
@@ -343,7 +377,7 @@ class Application:
         self.heading.draw(640, title_y, heading, align="center")
         if self.screen == "controls":
             for index, (key, description) in enumerate(CONTROLS):
-                row = 488 - index * 39
+                row = 488 - index * 36
                 panel(334, row - 16, 144, 32, (30, 45, 47))
                 self.small.draw(406, row, key, ACCENT, "center")
                 self.small.draw(503, row, description)
