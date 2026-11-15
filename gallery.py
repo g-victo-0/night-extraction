@@ -24,6 +24,7 @@ LABELS = {
     "escape-door": ("동쪽 비상문", "비상문 열기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("북문 검문기", "승인서 제시"),
+    "south-passage": ("복원실로 이어지는 통로", "복원실로 돌아가기"),
 }
 # Stroke positions are local to each of the three strips of the same digit.
 STROKES = (
@@ -59,18 +60,13 @@ class Gallery(CampaignRoom):
         self.notify("입구 왼쪽 보관함에 감시회랑 도면이 있다.")
 
     def come_back(self):
-        self.stage_complete = self.caught = False
-        self.next_room = None
-        self.close_panels()
-        self.room.north_door.open_amount = 1
-        self.reporter.x, self.reporter.y = self.room.layout["returnSpawn"]
-        self.reporter.direction = "down"
-        self.reporter.hidden = False
-        self.reporter.stop()
+        if not self.campaign.documents:
+            self.resume_room(from_north=True)
+            return
         self.returning = True
         self.targets["emergency-key"].enabled = self.campaign.key_hint and not self.campaign.key
         self.reinforcement()
-        self.retry()
+        self.resume_room(from_north=True)
         for guard in self.guards:
             guard.delay = 2
         self.notify("기밀문서 확보 · 비상열쇠를 찾고 동쪽 문으로 나가자.")
@@ -149,6 +145,8 @@ class Gallery(CampaignRoom):
                 self.read("북문 승인서", "승인서를 확보했다. 북문에서 제시한 뒤 검문이 끝날 때까지 사물함에 숨자.")
         elif name == "north-door":
             self.checkpoint()
+        elif name == "south-passage":
+            self.complete("restoration-return")
         elif name == "supplies":
             if self.supplies_taken:
                 self.notify("보급함은 비어 있다.")
@@ -178,8 +176,6 @@ class Gallery(CampaignRoom):
                 self.read("동쪽 비상문", "잠겨 있다. 비상열쇠가 필요하다.")
 
     def play_bell(self):
-        if not self.alarm_audio:
-            return
         if self.bell_sound is None:
             try:
                 self.bell_sound = p.load_wav(str(ASSETS / "sound/bell.wav"))
@@ -434,7 +430,7 @@ class Gallery(CampaignRoom):
             self.ui.small.draw(x, y - 16, "청각 경비", (177, 205, 222), "center")
 
     def map_labels(self):
-        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문",
+        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문", "south-passage": "복원실",
                   "shift-log": "교대", "door-log": "문 기록", "seal-copy": "봉인"}
         if self.campaign.key_hint and not self.campaign.key:
             labels["emergency-key"] = "비상열쇠"

@@ -12,6 +12,10 @@ from room import Archive
 from ui import Interface, frame, panel
 
 
+BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
+BACKTRACK_DURATION = .25
+
+
 @dataclass
 class RunStats:
     elapsed: float = 0.0
@@ -42,6 +46,7 @@ class Game:
         self.uv_on = False
         self.rehearsal = False
         self.caught = self.stage_complete = False
+        self.next_room = None
         self.capturing_guard = None
         self.capture_reason = ""
         self.complete_time = 0.0
@@ -116,10 +121,7 @@ class Game:
             self.read("잠긴 남문", "자정에 잠긴 문이다. 북쪽 복원실로 갈 길을 찾아야 한다.")
         elif item.name == "north-door":
             if self.rehearsal or self.progress.north_code_found:
-                self.stage_complete = True
-                self.complete_time = 0.0
-                self.reporter.stop()
-                self.uv_on = False
+                self.complete("restoration")
             else:
                 self.read("잠긴 북문", "복원실로 이어지는 문이다. 승인번호가 필요하다.",
                           "열람대의 관리 문서에서 개방표의 행방을 찾아보자.")
@@ -257,6 +259,28 @@ class Game:
         self.map_open = self.journal_open = self.bag_open = self.puzzle_open = False
         self.focus_name, self.focus_time = None, 0.0
 
+    def complete(self, destination):
+        self.stage_complete = True
+        self.next_room = destination
+        self.complete_time = 0.0
+        self.reporter.stop()
+        self.uv_on = False
+
+    def resume_room(self, *, from_north=False):
+        self.stage_complete = False
+        self.next_room = None
+        self.complete_time = 0.0
+        self.retry()
+        self.toast_time = 0.0
+        if from_north:
+            gate = self.room.north_door
+            gate.open_amount = 1
+            self.reporter.x, self.reporter.y = self.room.layout.get("returnSpawn", (gate.x, gate.y - 43))
+            self.reporter.direction = "down"
+        else:
+            self.reporter.x, self.reporter.y = self.room.spawn
+            self.reporter.direction = "up"
+
     def retry(self):
         if self.caught:
             self.run_stats.retries += 1
@@ -381,7 +405,8 @@ class Game:
             self.focus_time = min(0.16, self.focus_time + dt)
 
     def update_exit_animation(self):
-        self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
+        if self.next_room in ("restoration", "gallery", "vault", "vault-return"):
+            self.room.north_door.open_amount = min(1, self.complete_time / 0.9)
 
     def fail(self, reason):
         self.caught = True
@@ -455,15 +480,21 @@ class Game:
     def draw_equipment(self):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on, quiet=self.reporter.quiet)
 
+    def floor_effect(self):
+        pass
+
     def draw(self, show_guard_status=True):
-        self.room.draw(self.reporter, *self.guards)
+        self.room.draw(self.reporter, *self.guards, floor_overlay=self.floor_effect)
         if self.uv_on and not self.reporter.hidden:
             uv_beam(self.reporter, self.room)
         if show_guard_status:
             self.ui.guard_status(self.guards)
         self.draw_noise()
         if self.stage_complete:
-            if self.complete_time >= 0.9:
+            if self.next_room in BACKTRACK_DESTINATIONS:
+                alpha = 255 * min(1, self.complete_time / BACKTRACK_DURATION)
+                panel(0, 0, 1280, 720, (9, 14, 16), alpha)
+            elif self.complete_time >= 0.9:
                 self.draw_clear()
             return
         if self.caught:

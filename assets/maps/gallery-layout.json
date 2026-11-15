@@ -218,6 +218,12 @@
   ],
   "stations": [
     {
+      "id": "south-passage",
+      "position": [835, 141],
+      "size": [134, 42],
+      "facing": "down"
+    },
+    {
       "id": "bell",
       "position": [
         1405,

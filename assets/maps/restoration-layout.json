@@ -156,6 +156,12 @@
   ],
   "stations": [
     {
+      "id": "south-passage",
+      "position": [835, 64],
+      "size": [134, 42],
+      "facing": "down"
+    },
+    {
       "id": "maintenance-note",
       "position": [
         706,

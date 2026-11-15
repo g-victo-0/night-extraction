@@ -24,6 +24,7 @@ LABELS = {
     "conservation-bench": ("오른쪽 보존대", "인계 기록 읽기"),
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("감시회랑 북문", "리더 확인"),
+    "south-passage": ("서고로 이어지는 통로", "서고로 돌아가기"),
 }
 CARD_SLOTS = ((975, 361, 90, 88), (975, 273, 90, 88))
 PIECE_SLOTS = ((724, 373, 142, 76), (724, 275, 142, 76))
@@ -201,11 +202,11 @@ class Restoration(Game):
                 self.dial_open = True
         elif item.name == "wall-locker":
             self.hide_in_locker()
+        elif item.name == "south-passage":
+            self.complete("archive-return")
         elif item.name == "north-door":
             if self.rehearsal or (self.badge and not self.room.power):
-                self.stage_complete = True
-                self.reporter.stop()
-                self.uv_on = False
+                self.complete("gallery")
             else:
                 self.read("감시회랑 북문", "완성한 경비 출입증이 필요하다." if not self.badge else
                           "함정 전원을 차단한 상태에서 진입해야 한다.")
@@ -301,7 +302,7 @@ class Restoration(Game):
         for item in self.room.targets:
             if item.name in labels:
                 self.ui.map_label(x + item.x * scale, y + (item.y + 34) * scale, labels[item.name])
-        self.ui.map_label(x + self.room.spawn[0] * scale, y + 32, "서고에서 온 길")
+        self.ui.map_label(x + self.room.spawn[0] * scale, y + 32, "남쪽 통로 · 서고")
         panel(x + self.reporter.x * scale - 4, y + self.reporter.y * scale - 4, 8, 8, (245, 207, 123))
         self.ui.small.draw(244, 108, "붉은 띠: 작동 중인 함정" if self.room.power else "녹색 띠: 차단된 함정", MUTED)
         self.ui.small.draw(1036, 108, "금색 표시: 내 위치", align="right")

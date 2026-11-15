@@ -63,9 +63,7 @@ class Vault(CampaignRoom):
             self.intro.draw()
 
     def reenter(self):
-        self.stage_complete = self.caught = False
-        self.next_room = None
-        self.retry()
+        self.resume_room()
 
     def objective(self):
         if self.rehearsal:
@@ -93,7 +91,7 @@ class Vault(CampaignRoom):
         if self.intro is not None:
             if key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
                 remaining = self.intro.DURATION - self.intro.time
-                self.intro.update(remaining, play_audio=False)
+                self.intro.update(remaining)
                 self.alarm_time += remaining
                 self.finish_intro()
             return True
@@ -145,10 +143,7 @@ class Vault(CampaignRoom):
             else:
                 self.open_special("vault", "세 표식의 순서를 맞춘다.")
         elif name == "south-passage":
-            if self.campaign.documents:
-                self.complete("gallery-return")
-            else:
-                self.notify("기밀문서를 확보한 뒤 돌아가자.")
+            self.complete("gallery-return")
 
     def special_key(self, key):
         if key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):

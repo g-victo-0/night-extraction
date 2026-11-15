@@ -6,7 +6,7 @@ from pathlib import Path
 import pico2d as p
 
 from capture_scene import CaptureScene
-from game import Game
+from game import BACKTRACK_DESTINATIONS, BACKTRACK_DURATION, Game
 from gallery import Gallery
 from vault import Vault
 from player import Reporter
@@ -38,7 +38,6 @@ class Settings:
         self.path = path if path is not None else folder / "NightExtraction" / "settings.json"
         self.brightness = 1
         self.guard_hint = True
-        self.alarm_audio = True
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -50,14 +49,11 @@ class Settings:
                 self.brightness = brightness
             if isinstance(guard_hint, bool):
                 self.guard_hint = guard_hint
-            if isinstance(data.get("alarm_audio"), bool):
-                self.alarm_audio = data["alarm_audio"]
 
     def save(self):
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps({"brightness": self.brightness, "guard_hint": self.guard_hint,
-                                                  "alarm_audio": self.alarm_audio}),
+            self.path.write_text(json.dumps({"brightness": self.brightness, "guard_hint": self.guard_hint}),
                                  encoding="utf-8")
         except OSError:
             return False
@@ -67,10 +63,8 @@ class Settings:
 class Application:
     def __init__(self, settings=None):
         self.settings = settings if settings is not None else Settings()
-        self.game = self.gallery = self.vault = None
+        self.game = self.archive = self.restoration = self.gallery = self.vault = None
         self.capture = None
-        self.alarm_music = None
-        self.alarm_playing = False
         self.screen = self.parent_screen = "title"
         self.selected = self.parent_selection = 0
         self.save_failed = False
@@ -90,7 +84,7 @@ class Application:
         if self.screen == "pause":
             return (("play", "계속하기"), ("controls", "조작 방법"), ("settings", "설정"), ("title", "타이틀로"))
         if self.screen == "settings":
-            return (("brightness", "화면 밝기"), ("guard_hint", "경비 상태 표시"), ("alarm_audio", "경보 소리"), ("back", "뒤로"))
+            return (("brightness", "화면 밝기"), ("guard_hint", "경비 상태 표시"), ("back", "뒤로"))
         return (("back", "뒤로"),)
 
     def buttons(self):
@@ -102,14 +96,14 @@ class Application:
         if self.screen == "pause":
             return [(430, 403 - i * 66, 420, 52) for i in range(4)]
         if self.screen == "settings":
-            return [(334, 424, 612, 60), (334, 330, 612, 60), (334, 236, 612, 60), (334, 145, 168, 46)]
+            return [(334, 424, 612, 60), (334, 330, 612, 60), (334, 145, 168, 46)]
         return [(334, 133, 168, 46)]
 
     def show(self, screen, selected=0):
         self.screen, self.selected = screen, selected
 
     def reset_to_title(self):
-        self.game = self.gallery = self.vault = None
+        self.game = self.archive = self.restoration = self.gallery = self.vault = None
         self.show("title")
 
     def finish_capture(self):
@@ -147,8 +141,6 @@ class Application:
             self.settings.brightness = (self.settings.brightness + direction) % len(BRIGHTNESS)
         elif action == "guard_hint":
             self.settings.guard_hint = not self.settings.guard_hint
-        else:
-            self.settings.alarm_audio = not self.settings.alarm_audio
         self.save_failed = not self.settings.save()
 
     def activate(self):
@@ -160,12 +152,12 @@ class Application:
             self.reset_to_title()
         elif action == "play":
             if self.game is None:
-                self.game = Game()
+                self.archive = self.game = Game()
             self.show("play")
         elif action in ("controls", "settings"):
             self.parent_screen, self.parent_selection = self.screen, self.selected
             self.show(action)
-        elif action in ("brightness", "guard_hint", "alarm_audio"):
+        elif action in ("brightness", "guard_hint"):
             self.change_setting(action, 1)
         elif action == "back":
             return self.back()
@@ -223,7 +215,7 @@ class Application:
                     self.selected = index
                     if event.type == p.SDL_MOUSEBUTTONDOWN:
                         action, _ = self.choices()[index]
-                        if action in ("brightness", "guard_hint", "alarm_audio"):
+                        if action in ("brightness", "guard_hint"):
                             self.change_setting(action, -1 if event.x < x + width - 152 else 1)
                             return True
                         return self.activate()
@@ -240,23 +232,41 @@ class Application:
                 return self.activate()
             elif key in (p.SDLK_LEFT, p.SDLK_RIGHT) and self.screen == "settings":
                 action, _ = self.choices()[self.selected]
-                if action in ("brightness", "guard_hint", "alarm_audio"):
+                if action in ("brightness", "guard_hint"):
                     self.change_setting(action, -1 if key == p.SDLK_LEFT else 1)
         return True
 
     def advance(self):
         rehearsal = self.game.rehearsal
         destination = getattr(self.game, "next_room", None)
-        if type(self.game) is Game:
+        if destination == "restoration":
             # The vault uses this kit even if rehearsal is switched off after the archive.
             if rehearsal and not self.game.progress.uv_owned:
                 self.game.progress.uv_owned = True
                 self.game.record("uv", "UV 키트", ("리허설 진입 장비. 1번 장착 칸에서 R로 사용한다.",))
-            self.game = Restoration(self.game)
-        elif isinstance(self.game, Restoration):
-            self.gallery = self.game = Gallery(self.game)
+            if self.restoration is None:
+                self.restoration = Restoration(self.game)
+            else:
+                self.restoration.resume_room()
+            self.game = self.restoration
+        elif destination == "archive-return":
+            self.archive.resume_room(from_north=True)
+            self.game = self.archive
+        elif destination == "gallery":
+            if self.gallery is None:
+                self.gallery = Gallery(self.game)
+            else:
+                self.gallery.resume_room()
+            self.game = self.gallery
+        elif destination == "restoration-return":
+            self.restoration.resume_room(from_north=True)
+            self.game = self.restoration
         elif destination == "vault":
-            self.vault = self.game = Vault(self.game)
+            if self.vault is None:
+                self.vault = Vault(self.game)
+            else:
+                self.vault.reenter()
+            self.game = self.vault
         elif destination == "gallery-return":
             self.gallery.come_back()
             self.game = self.gallery
@@ -267,40 +277,22 @@ class Application:
         if rehearsal:
             self.game.toast_time = 0
 
-    def sync_alarm(self):
-        campaign = getattr(self.game, "campaign", None)
-        audible = bool(campaign and campaign.alarm and self.settings.alarm_audio and self.screen == "play"
-                       and getattr(self.game, "next_room", None) != "ending")
-        if audible and not self.alarm_playing:
-            if self.alarm_music is None:
-                try:
-                    self.alarm_music = p.load_music(str(Path(__file__).parent / "assets/sound/alarm.wav"))
-                    self.alarm_music.set_volume(30)
-                except (OSError, AttributeError):
-                    self.alarm_music = False
-            if self.alarm_music:
-                self.alarm_music.play(-1)
-            self.alarm_playing = True
-        elif not audible and self.alarm_playing:
-            if self.alarm_music:
-                self.alarm_music.stop()
-            self.alarm_playing = False
-
     def update(self, dt, horizontal, vertical, quiet=False):
         if self.screen == "play":
             self.game.reporter.quiet = quiet
-            if hasattr(self.game, "alarm_audio"):
-                self.game.alarm_audio = self.settings.alarm_audio
             self.game.update(dt, horizontal, vertical)
             if self.game.caught:
                 self.capture = CaptureScene(self.game)
                 self.show("capture")
-            elif (self.game.rehearsal and self.game.stage_complete and self.game.complete_time >= .9
-                  and getattr(self.game, "next_room", None) != "ending"):
-                self.advance()
+            elif self.game.stage_complete:
+                destination = self.game.next_room
+                if destination in BACKTRACK_DESTINATIONS:
+                    if self.game.complete_time >= BACKTRACK_DURATION:
+                        self.advance()
+                elif self.game.rehearsal and self.game.complete_time >= .9 and destination != "ending":
+                    self.advance()
         elif self.screen == "capture" and self.capture.update(dt):
             self.finish_capture()
-        self.sync_alarm()
 
     def draw(self):
         if self.screen == "capture":
@@ -385,7 +377,6 @@ class Application:
             self.small.draw(338, 406, "게임 화면의 밝기를 조절합니다.", MUTED)
             self.small.draw(338, 311, "경비 머리 위의 의심·추격·수색 표시를 조절합니다.", MUTED)
             note = "설정을 저장할 수 없습니다. 이번 실행에만 적용됩니다." if self.save_failed else "좌우 방향키 또는 클릭으로 변경"
-            self.small.draw(338, 217, "경보 상태의 사이렌을 켜거나 끕니다.", MUTED)
             self.small.draw(338, 123, note, MUTED)
         else:
             self.small.draw(640, 158, "Esc  계속하기", MUTED, "center")
@@ -400,7 +391,7 @@ class Application:
             title_button = self.screen in ("title", "game_over")
             self.label.draw(x + width / 2 if title_button else x + 20, y + height / 2 + 1, label,
                             LIGHT if focused else MUTED, "center" if title_button else "left")
-            if action in ("brightness", "guard_hint", "alarm_audio"):
+            if action in ("brightness", "guard_hint"):
                 value = (BRIGHTNESS[self.settings.brightness] if action == "brightness"
                          else ("켜기" if getattr(self.settings, action) else "끄기"))
                 self.small.draw(x + width - 103, y + height / 2, value, ACCENT, "center")

@@ -1,9 +1,7 @@
 """In-engine alarm cut. Actors stay in the room when control returns."""
 import math
-from pathlib import Path
 
-import pico2d as p
-
+from effects import alarm_lighting
 from room import HEIGHT, SCALE, WIDTH
 from scene_camera import SceneCamera
 from ui import LIGHT, MUTED, panel
@@ -22,8 +20,6 @@ class AlarmScene:
         self.vault = vault
         self.time = 0.0
         self.view = SceneCamera()
-        self.audio = None
-        self.cue_played = False
         guard = vault.reserve
         self.entrance = tuple(vault.room.layout["alarmEntry"]["start"])
         self.threshold = tuple(vault.room.layout["alarmEntry"]["inside"])
@@ -41,18 +37,9 @@ class AlarmScene:
             self.entry_distance = 0
             self.goal = guard.route[1]
 
-    def update(self, dt, play_audio=True):
+    def update(self, dt):
         previous = self.time
         self.time = min(self.DURATION, self.time + dt)
-        if self.time >= self.RUN_START and not self.cue_played:
-            self.cue_played = True
-            if self.vault.alarm_audio and play_audio:
-                try:
-                    self.audio = p.load_wav(str(Path(__file__).parent / "assets/sound/alarm-entry.wav"))
-                    self.audio.set_volume(40)
-                    self.audio.play()
-                except (OSError, AttributeError):
-                    self.audio = None
         run_dt = self.time - max(previous, self.RUN_START)
         if run_dt > 0:
             guard = self.vault.reserve
@@ -88,13 +75,11 @@ class AlarmScene:
                 y + (HEIGHT * SCALE / 2 - y) * pullback)
 
     def draw(self):
-        self.view.draw(lambda: self.vault.room.draw(self.vault.reporter, *self.vault.guards), *self.camera())
-
         t = self.time
-        if t >= .98:
-            pulse = (1 + math.cos((t - .98) * math.tau / 1.15)) / 2
-            fade = min(1, (self.DURATION - t) / .35)
-            panel(0, 0, 1280, 720, (155, 18, 13), (15 + 49 * pulse) * fade)
+        room = self.vault.room
+        lighting = lambda: alarm_lighting(room, t - .98, min(1, (t - .98) / .25))
+        self.view.draw(lambda: room.draw(self.vault.reporter, *self.vault.guards,
+                                         floor_overlay=lighting if t > .98 else None), *self.camera())
         bars = round(75 * min(1, max(0, (self.DURATION - t) * 4)))
         panel(0, 0, 1280, bars, (6, 9, 13))
         panel(0, 720 - bars, 1280, bars, (6, 9, 13))

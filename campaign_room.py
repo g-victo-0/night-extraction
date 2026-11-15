@@ -5,6 +5,7 @@ import math
 import pico2d as p
 
 from direction import DIRECTIONS
+from effects import alarm_lighting
 from game import Game
 from guard import SightGuard
 from room import Archive, SCALE
@@ -30,10 +31,8 @@ class CampaignRoom(Game):
         self.campaign = campaign
         self.special = None
         self.prompt = ""
-        self.next_room = None
         self.alarm_time = self.noise_time = self.boost = 0.0
         self.sound_at = None
-        self.alarm_audio = True
         self.returning = False
         self.hearing_guard = None
         self.reserve = None
@@ -110,10 +109,6 @@ class CampaignRoom(Game):
         else:
             self.notify("2번 장착 칸은 비어 있다.")
 
-    def update_exit_animation(self):
-        if self.next_room in ("vault", "vault-return"):
-            super().update_exit_animation()
-
     def update_guards(self, dt):
         guard = self.hearing_guard
         player = self.reporter
@@ -154,13 +149,6 @@ class CampaignRoom(Game):
         self.special, self.prompt = name, prompt
         self.reporter.stop()
 
-    def complete(self, destination):
-        self.stage_complete = True
-        self.complete_time = 0
-        self.next_room = destination
-        self.reporter.stop()
-        self.uv_on = False
-
     def draw_map(self):
         frame(208, 75, 864, 570)
         self.ui.heading.draw(242, 610, self.room.name + " 도면")
@@ -192,21 +180,16 @@ class CampaignRoom(Game):
         self.ui.equipment(self.progress.uv_owned, self.selected_slot, self.uv_on,
                           self.utility_label(), self.boost, self.reporter.quiet)
 
+    def floor_effect(self):
+        if self.campaign.alarm:
+            alarm_lighting(self.room, self.alarm_time)
+
     def draw(self, show_guard_status=True):
         super().draw(show_guard_status)
         if self.campaign.alarm and not self.stage_complete:
-            strength = 25 + 18 * (1 + math.sin(self.alarm_time * 6))
-            for x, y, w, h in ((0, 0, 14, 720), (1266, 0, 14, 720),
-                               (0, 0, 1280, 14), (0, 706, 1280, 14)):
-                panel(x, y, w, h, (199, 42, 31), strength + 36)
-            for x in (565, 714):
-                for radius in range(21, 3, -3):
-                    panel(x - radius, 651 - radius, 2 * radius, 2 * radius,
-                          (234, 47, 25), strength * (22 - radius) / 75)
-                panel(x - 5, 647, 10, 9, (168, 46, 29), 150 + strength)
-                panel(x - 3, 650, 6, 4, (255, 165, 100), 110 + strength)
-            frame(544, 667, 192, 35, (74, 26, 26))
-            self.ui.small.draw(640, 685, "침입자 발생", (255, 190, 158), "center")
+            frame(559, 669, 162, 29, (35, 27, 24))
+            panel(569, 680, 4, 6, (193, 104, 65))
+            self.ui.small.draw(648, 684, "침입자 발생", (231, 173, 125), "center")
 
     def draw_clear(self):
         frame(320, 235, 640, 250)
