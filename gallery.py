@@ -363,7 +363,7 @@ class Gallery(CampaignRoom):
             x = self.panel_x()
             frame(x, 183, 610, 338)
             self.ui.heading.draw(x + 34, 483, "봉인 사본")
-            self.ui.small.draw(x + 576, 483, "Esc 닫기", MUTED, "right")
+            self.ui.small.draw(x + 576, 483, "Q 닫기", MUTED, "right")
             heading_rule(x + 34, 465, 542)
             self.ui.small.draw(x + 34, 449, "끌어 놓기 · 우클릭으로 뒤집기", MUTED)
             self.ui.small.draw(x + 40, 430, "봉인 조각", MUTED)
@@ -393,7 +393,7 @@ class Gallery(CampaignRoom):
             x = self.panel_x()
             frame(x, 129, 610, 463)
             self.ui.heading.draw(x + 34, 548, "야간 반출 장부")
-            self.ui.small.draw(x + 576, 548, "J 수첩 / Esc 닫기", MUTED, "right")
+            self.ui.small.draw(x + 576, 548, "J 수첩 / Q 닫기", MUTED, "right")
             heading_rule(x + 34, 525, 542)
             for column, label in zip((90, 211, 330, 466), ("표식", "시각", "출입문", "봉인 끝자리")):
                 self.ui.small.draw(x + column, 504, label, MUTED, "center")

@@ -286,7 +286,7 @@ class Restoration(Game):
     def draw_map(self):
         frame(208, 75, 864, 570)
         self.ui.heading.draw(242, 610, "복원실 도면")
-        self.ui.small.draw(1036, 610, "Caps Lock / Esc 닫기", align="right")
+        self.ui.small.draw(1036, 610, "Caps Lock / Q 닫기", align="right")
         x, y, width = 260, 136, 760
         scale = width / 1672
         self.room.draw_overview(x, y, width)
@@ -310,7 +310,7 @@ class Restoration(Game):
         x = self.panel_x(440)
         frame(x, 207, 440, 313)
         self.ui.heading.draw(x + 32, 480, "차단기 덮개")
-        self.ui.small.draw(x + 405, 479, "Esc 닫기", MUTED, "right")
+        self.ui.small.draw(x + 405, 479, "Q 닫기", MUTED, "right")
         heading_rule(x + 34, 454, 371)
         for i in range(2):
             left = x + 34 + 190 * i
@@ -353,7 +353,7 @@ class Restoration(Game):
     def draw_assembly(self):
         frame(152, 105, 976, 510)
         self.ui.heading.draw(186, 568, "중앙 작업대")
-        self.ui.small.draw(1094, 570, "Esc 닫기", MUTED, "right")
+        self.ui.small.draw(1094, 570, "Q 닫기", MUTED, "right")
         heading_rule(186, 547, 908)
         self.ui.body.draw(187, 511, "출입증 복원")
         self.ui.small.draw(187, 452, "사진이 붙은 조각은 위쪽 칸에 놓는다.", MUTED)
@@ -406,4 +406,4 @@ class Restoration(Game):
         self.ui.heading.draw(640, 431, "복원실을 통과했다", align="center")
         self.ui.body.draw(640, 370, "출입증 확인 · 감시회랑 북문 개방", align="center")
         self.ui.small.draw(640, 322, "북문 너머로 감시회랑이 이어진다.", MUTED, "center")
-        self.ui.small.draw(640, 266, "E  감시회랑 진입     Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 266, "E  감시회랑 진입     Esc  일시정지", MUTED, "center")

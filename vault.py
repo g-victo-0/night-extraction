@@ -90,7 +90,7 @@ class Vault(CampaignRoom):
 
     def handle_key(self, key):
         if self.intro is not None:
-            if key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
+            if key == p.SDLK_SPACE:
                 remaining = self.intro.DURATION - self.intro.time
                 self.intro.update(remaining)
                 self.alarm_time += remaining
@@ -217,7 +217,7 @@ class Vault(CampaignRoom):
         x, boxes = self.dial_layout()
         frame(x, 201, 510, 331)
         self.ui.heading.draw(x + 32, 489, "기밀 금고")
-        self.ui.small.draw(x + 478, 488, "J 수첩 / Esc 닫기", MUTED, "right")
+        self.ui.small.draw(x + 478, 488, "J 수첩 / Q 닫기", MUTED, "right")
         heading_rule(x + 32, 466, 446)
         self.ui.small.draw(x + 32, 443, "정비함에서 확인한 세 표식을 입력한다.", MUTED)
         for i, (left, bottom, width, height) in enumerate(boxes):
@@ -238,4 +238,4 @@ class Vault(CampaignRoom):
         frame(335, 235, 610, 247)
         self.ui.heading.draw(640, 425, "기밀문서 확보", align="center")
         self.ui.body.draw(640, 365, "감시회랑으로 돌아간다.", align="center")
-        self.ui.small.draw(640, 290, "E  감시회랑 귀환    Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 290, "E  감시회랑 귀환    Esc  일시정지", MUTED, "center")

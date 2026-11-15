@@ -436,7 +436,7 @@ class Game:
     def draw_map(self):
         frame(208, 75, 864, 570)
         self.ui.heading.draw(242, 610, "서고 지도")
-        self.ui.small.draw(1036, 610, "Caps Lock / Esc  닫기", align="right")
+        self.ui.small.draw(1036, 610, "Caps Lock / Q  닫기", align="right")
         factor = 760 / 1672
         x_offset, y_offset = 260, 136
         self.room.draw_overview(x_offset, y_offset, 760)

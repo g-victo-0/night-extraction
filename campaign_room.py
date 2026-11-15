@@ -159,7 +159,7 @@ class CampaignRoom(Game):
     def draw_map(self):
         frame(208, 75, 864, 570)
         self.ui.heading.draw(242, 610, self.room.name + " 도면")
-        self.ui.small.draw(1036, 610, "Caps Lock / Esc 닫기", align="right")
+        self.ui.small.draw(1036, 610, "Caps Lock / Q 닫기", align="right")
         x, y, width = 260, 136, 760
         factor = width / 1672
         self.room.draw_overview(x, y, width)
@@ -205,4 +205,4 @@ class CampaignRoom(Game):
         frame(320, 235, 640, 250)
         self.ui.heading.draw(640, 427, self.room.name + " 통과", align="center")
         self.ui.body.draw(640, 363, "북문 너머 기밀문서고", align="center")
-        self.ui.small.draw(640, 290, "E  기밀문서고 진입    Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 290, "E  기밀문서고 진입    Esc  일시정지", MUTED, "center")

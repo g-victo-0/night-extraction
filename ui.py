@@ -215,7 +215,7 @@ class Interface:
         elif kind == "permit":
             self.envelope_image.draw(x + 480, top - 51, 48, 48)
         panel(x + 32, y + 45, width - 64, 1, (168, 144, 103))
-        key_width = self.key(x + 32, y + 23, "E / Esc", paper=True)
+        key_width = self.key(x + 32, y + 23, "E / Q", paper=True)
         self.small.draw(x + 41 + key_width, y + 23, "닫기", (81, 65, 48))
         if kind in ("uv-note", "uv-revealed", "vault-mark"):
             self.small.draw(x + width - 32, y + 23, "R  UV", (87, 52, 111), "right")
@@ -261,7 +261,7 @@ class Interface:
         x = 24 if actor_x > 835 else 650
         frame(x, 68, 606, 584)
         self.heading.draw(x + 26, 612, "취재 수첩")
-        self.small.draw(x + 579, 611, "W/S 선택 · J / Esc 닫기", MUTED, "right")
+        self.small.draw(x + 579, 611, "W/S 선택 · J / Q 닫기", MUTED, "right")
         heading_rule(x + 26, 580, 554)
         entries = list(journal.entries.values())
         start = max(0, min(selected - 3, len(entries) - 8))
@@ -290,7 +290,7 @@ class Interface:
     def bag(self, has_uv, selected, utility=None):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
-        self.small.draw(916, 554, "Tab / Esc 닫기", MUTED, "right")
+        self.small.draw(916, 554, "Tab / Q 닫기", MUTED, "right")
         heading_rule(364, 532, 552)
         self.small.draw(364, 505, "1 / 2  장착 칸 선택", MUTED)
         for slot, x in enumerate([364, 658]):
@@ -309,7 +309,7 @@ class Interface:
         x = 24 if actor_x > 835 else 596
         frame(x, 60, 660, 600)
         self.heading.draw(x + 32, 616, "송금 자료 대조" if view != "deduction" else "거래와 근거 지목")
-        self.small.draw(x + 628, 616, "Esc 닫기", MUTED, "right")
+        self.small.draw(x + 628, 616, "Q 닫기", MUTED, "right")
         heading_rule(x + 32, 596, 596)
         if view == "shelf":
             self.small.draw(x + 32, 578, "A / D 또는 1~4 선택   E 펼치기   J 수첩", MUTED)
@@ -435,4 +435,4 @@ class Interface:
         self.heading.draw(640, 458, "서고를 벗어났다", align="center")
         self.body.draw(640, 398, "북문 너머로 복원실이 보인다.", align="center")
         self.small.draw(640, 330, "북문 개방표 확보 · 보조 기록 " + ("1" if bonus else "0") + " / 3", (174, 204, 181), "center")
-        self.small.draw(640, 220, "E  복원실 진입      Esc  타이틀로", MUTED, "center")
+        self.small.draw(640, 220, "E  복원실 진입      Esc  일시정지", MUTED, "center")

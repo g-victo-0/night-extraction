@@ -27,7 +27,7 @@ CONTROLS = (
     ("J", "취재 수첩 열기"),
     ("Caps Lock", "찾은 지도 펼치기"),
     ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
-    ("Esc", "열린 창 닫기 · 일시정지"),
+    ("Esc / Q", "일시정지·계속 / 열린 창 닫기"),
     ("F1", "리허설 켜기 / 끄기 · 무적 · 문 잠금 생략"),
 )
 
@@ -62,6 +62,8 @@ class Application:
         self.game = self.archive = self.restoration = self.gallery = self.vault = None
         self.capture = None
         self.screen = self.parent_screen = "title"
+        self.paused_screen = "play"
+        self.has_played = False
         self.selected = self.parent_selection = 0
         self.save_failed = False
         self.backdrop = Archive()
@@ -73,12 +75,12 @@ class Application:
 
     def choices(self):
         if self.screen == "title":
-            play = "이어 하기" if self.game is not None else "게임 시작"
-            return (("play", play), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+            label = "다시 하기" if self.has_played else "게임 시작"
+            return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
         if self.screen == "game_over":
-            return (("retry", "다시 시도"), ("discard", "타이틀로"))
+            return (("retry", "다시 시도"), ("title", "타이틀로"))
         if self.screen == "pause":
-            return (("play", "계속하기"), ("controls", "조작 방법"), ("settings", "설정"), ("title", "타이틀로"))
+            return (("resume", "계속하기"), ("controls", "조작 방법"), ("settings", "설정"), ("title", "타이틀로"))
         if self.screen == "settings":
             return (("brightness", "화면 밝기"), ("back", "뒤로"))
         return (("back", "뒤로"),)
@@ -99,8 +101,24 @@ class Application:
         self.screen, self.selected = screen, selected
 
     def reset_to_title(self):
+        self.close_cinematics()
         self.game = self.archive = self.restoration = self.gallery = self.vault = None
         self.show("title")
+
+    def close_cinematics(self):
+        if self.capture is not None:
+            self.capture.close()
+            self.capture = None
+        if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
+            self.game.ending_scene.close()
+            self.game.ending_scene = None
+        if isinstance(self.game, Vault) and self.game.intro is not None:
+            self.game.intro.close()
+            self.game.intro = None
+
+    def pause(self):
+        self.paused_screen = self.screen
+        self.show("pause")
 
     def finish_capture(self):
         self.capture.close()
@@ -125,7 +143,7 @@ class Application:
         if self.screen == "game_over":
             self.reset_to_title()
         elif self.screen == "pause":
-            self.show("play")
+            self.show(self.paused_screen)
         elif self.screen in ("controls", "settings"):
             self.show(self.parent_screen, self.parent_selection)
         else:
@@ -141,12 +159,14 @@ class Application:
         if action == "retry":
             self.game.retry()
             self.show("play")
-        elif action == "discard":
+        elif action == "title":
             self.reset_to_title()
-        elif action == "play":
-            if self.game is None:
-                self.archive = self.game = Game()
+        elif action == "new_game":
+            self.archive = self.game = Game()
+            self.has_played = True
             self.show("play")
+        elif action == "resume":
+            self.show(self.paused_screen)
         elif action in ("controls", "settings"):
             self.parent_screen, self.parent_selection = self.screen, self.selected
             self.show(action)
@@ -156,16 +176,11 @@ class Application:
             return self.back()
         elif action == "exit":
             return False
-        else:
-            self.show("title")
         return True
 
     def handle_event(self, event):
         if event.type == p.SDL_QUIT:
-            if self.capture is not None:
-                self.capture.close()
-            if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
-                self.game.finish_ending()
+            self.close_cinematics()
             return False
         if (event.type == p.SDL_KEYDOWN and event.key == p.SDLK_F1
                 and self.screen in ("play", "capture", "game_over")
@@ -173,10 +188,19 @@ class Application:
             self.toggle_rehearsal()
             return True
         if self.screen == "capture":
-            if event.type == p.SDL_KEYDOWN and event.key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
-                self.finish_capture()
+            if event.type == p.SDL_KEYDOWN:
+                if event.key == p.SDLK_ESCAPE:
+                    self.pause()
+                elif event.key == p.SDLK_SPACE:
+                    self.finish_capture()
             return True
         if self.screen == "play":
+            if event.type == p.SDL_KEYDOWN and event.key == p.SDLK_ESCAPE:
+                if self.game.next_room == "ending" and self.game.ending_scene is None:
+                    self.reset_to_title()
+                else:
+                    self.pause()
+                return True
             if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
                 if event.type == p.SDL_KEYDOWN and event.key == p.SDLK_SPACE:
                     self.game.finish_ending()
@@ -190,14 +214,9 @@ class Application:
             if event.key == p.SDLK_e and self.game.stage_complete and self.game.complete_time >= 0.9:
                 self.advance()
                 return True
-            if event.key == p.SDLK_ESCAPE:
-                if self.game.stage_complete:
-                    self.reset_to_title()
-                    return True
-                if not self.game.modal_open:
-                    self.game.reporter.stop()
-                    self.show("pause")
-                    return True
+            if event.key == p.SDLK_q and self.game.modal_open:
+                self.game.handle_key(p.SDLK_ESCAPE)
+                return True
             return self.game.handle_key(event.key)
 
         if event.type in (p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN):
@@ -296,9 +315,11 @@ class Application:
             self.draw_game_over()
             self.draw_buttons()
             return
-        live_scene = self.screen == "play" or self.screen == "pause" or (
+        paused = self.screen == "pause" or (
             self.screen in ("controls", "settings") and self.parent_screen == "pause")
-        if live_scene:
+        if paused and self.paused_screen == "capture":
+            self.capture.draw()
+        elif paused or self.screen == "play":
             self.game.draw()
         elif self.screen == "title":
             self.backdrop.draw(self.title_reporter)
