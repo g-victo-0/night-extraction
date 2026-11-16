@@ -144,5 +144,18 @@
       "reference": "exec-23d809f6-bdc3-4bbb-ad28-64c104d32574.png",
       "prompt": "Match the overhead camera with a flat south passage in the low foreground wall. For the archive retain a low locked threshold; for the gallery also align the east exit edge-on to the side wall."
     }
-  ]
+  ],
+  "furnitureVariants": {
+    "source": "exec-bfca6ad9-c12a-40fd-8219-567d923bc355.png",
+    "reference": "props/bookcase.png and props/reading-desk.png",
+    "tool": "built-in image_gen",
+    "prompt": "Generate one transparent game sprite atlas for the repository's 2D stealth game, four furniture silhouettes, exact 2×2 grid with giant gutters, arranged one centered independently in each quadrant. The two input images are style and projection references, not editing targets: first is the game's current bookshelf, second the game's current reading desk. Render 100% in their exact game-facing perspective: horizontal edges parallel, straight-on front with the top surface visible from above, symmetrical camera with no side faces visible, no perspective vanishing point. Use subdued warm dark brown timber, restrained aged brass, small-scale chunky pixel detailing comparable to the references. For the ratio across each whole silhouette use about 2.55 times wider than tall, across every item. Top left: open antique bookshelf with asymmetric compartments, muted olive and ochre boxes, and a few books lying horizontally. Top right: dark wooden archive shelf with two wide lower cabinet doors and rows of navy/cream upright binders above. Bottom left: wooden desk with green felt writing mat, two uneven stacks of papers and small ink bottle, visible four-legged desk front, sparse like a used study desk. Bottom right: dark wood sorting desk with paired document trays, three rolled sheets, and slim brass drawer pulls. Keep every object low and broad, similar depth and lighting to the references, eye readable at 250 px; distinct large proportions and details. Four items only, full silhouettes uncut. No cast shadows, floor, border, typography, scene lights, glow or light rays. Transparent background with wide clean alpha gutters.",
+    "preparation": "Exported each atlas quadrant as a separate alpha sprite at the original bookcase or desk pixel dimensions. Maps reuse existing widths, sizes, positions and footprints.",
+    "files": [
+      "props/bookcase-storage-boxes.png",
+      "props/bookcase-binder-cupboard.png",
+      "props/desk-green-felt.png",
+      "props/desk-document-trays.png"
+    ]
+  }
 }

@@ -137,7 +137,7 @@
         835,
         478
       ],
-      "image": "bookcase.png",
+      "image": "bookcase-binder-cupboard.png",
       "footprint": [
         276,
         60
@@ -151,7 +151,7 @@
         1285,
         430
       ],
-      "image": "bookcase.png",
+      "image": "bookcase-storage-boxes.png",
       "footprint": [
         212,
         53
@@ -165,7 +165,7 @@
         555,
         625
       ],
-      "image": "reading-desk.png",
+      "image": "desk-document-trays.png",
       "footprint": [
         228,
         61

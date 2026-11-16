@@ -132,7 +132,7 @@ class PowerTrace:
             else:
                 rim, body = (91, 111, 117), (48, 65, 72)
             if cell == active:
-                rim = (255, 224, 123)
+                self.clipped_tile(renderer, x - 2, y - 2, 56, 9, cyan)
                 if self.cursor is not None:
                     body = (154, 122, 55)
             self.clipped_tile(renderer, x, y, 52, 8, rim)
@@ -148,10 +148,6 @@ class PowerTrace:
                 else:
                     self.polygon(renderer, ((cx, cy + 5), (cx + 5, cy), (cx, cy - 5), (cx - 5, cy)), gold)
                 ui.small.draw(cx, y + 10, "시작" if cell == self.START else "코어", LIGHT, "center")
-            if cell == active:
-                for bx in (x - 2, x + 46):
-                    for by in (y - 2, y + 52):
-                        panel(bx, by, 8, 2, cyan)
 
         count = len(self.path) - 1 - (self.END in visited)
         ui.heading.draw(640, 605, "차단기 전력 연결", LIGHT, "center")
