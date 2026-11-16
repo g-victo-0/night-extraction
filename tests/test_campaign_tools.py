@@ -197,21 +197,29 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertEqual(gallery.utility_items(), ("ampoule", "decoy"))
         self.assertIsNone(gallery.decoy_throw)
 
-    def test_gallery_requires_all_three_records_and_a_matching_stencil(self):
+    def test_gallery_requires_two_clues_and_the_matching_rubbing(self):
         gallery = self.gallery
         self.inspect(gallery, "shipment-ledger")
-        self.key(p.SDLK_e)
+        for key in (p.SDLK_3, p.SDLK_SPACE, p.SDLK_e):
+            self.key(key)
         self.assertFalse(gallery.solved)
-        self.assertFalse(gallery.targets["star-drawer"].enabled)
+        self.assertEqual(gallery.rubbing.stroke, 0)
         gallery.close_panels()
-        for name in ("shift-log", "door-log", "seal-copy"):
+        for name in ("shift-log", "door-log"):
             self.inspect(gallery, name)
             gallery.close_panels()
         self.inspect(gallery, "shipment-ledger")
-        self.key(p.SDLK_e)
+        self.key(p.SDLK_2)
+        for _ in range(4):
+            self.key(p.SDLK_SPACE)
+        self.assertEqual(gallery.rubbing.stroke, 0)
+        self.assertFalse(gallery.targets["star-drawer"].enabled)
+        self.key(p.SDLK_3)
+        for _ in range(4):
+            self.key(p.SDLK_SPACE)
+        self.assertTrue(gallery.rubbing.ready)
         self.assertFalse(gallery.solved)
-        for key in (p.SDLK_r, p.SDLK_RIGHT, p.SDLK_UP, p.SDLK_e):
-            self.key(key)
+        self.key(p.SDLK_e)
         self.assertTrue(gallery.solved)
         self.assertTrue(gallery.targets["star-drawer"].enabled)
 
@@ -230,8 +238,33 @@ class CampaignToolsTests(unittest.TestCase):
             self.assertTrue(workshop.room.power)
             self.key(a[target - start])
         self.assertFalse(workshop.room.power)
+        self.assertTrue(workshop.circuit_open)
+        self.app.update(workshop.circuit.COMPLETION_HOLD, 0, 0)
         self.assertFalse(workshop.circuit_open)
         self.assertIn("workshop-power", workshop.journal.entries)
+
+    def test_fast_circuit_drag_fills_crossed_panels_without_jumping_a_blocker(self):
+        workshop = self.app.game = Restoration(self.gallery)
+        workshop.switch_known = True
+        self.inspect(workshop, "switch")
+        circuit = workshop.circuit
+
+        def pointer(cell, event_type):
+            x = circuit.LEFT + cell % 5 * circuit.CELL + circuit.CELL // 2
+            y = circuit.TOP - cell // 5 * circuit.CELL - circuit.CELL // 2
+            self.app.handle_event(SimpleNamespace(type=event_type, button=p.SDL_BUTTON_LEFT,
+                                                  x=x, y=719-y))
+
+        pointer(0, p.SDL_MOUSEBUTTONDOWN)
+        pointer(2, p.SDL_MOUSEMOTION)
+        self.assertEqual(circuit.path, [0, 1, 2])
+        pointer(17, p.SDL_MOUSEMOTION)
+        self.assertEqual(circuit.path, [0, 1, 2])
+        pointer(2, p.SDL_MOUSEMOTION)
+        pointer(4, p.SDL_MOUSEMOTION)
+        pointer(24, p.SDL_MOUSEBUTTONUP)
+        self.assertEqual(circuit.path, [0, 1, 2, 3, 4, 9, 14, 19])
+        self.assertTrue(workshop.room.power)
 
     def test_vault_lockbox_requires_the_badge_in_normal_play(self):
         vault = Vault(self.gallery)

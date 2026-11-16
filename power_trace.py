@@ -1,45 +1,51 @@
-"""The restoration room's single-stroke circuit."""
+"""An illuminated tile-routing puzzle for the restoration breaker."""
+import math
+
 import pico2d as p
 
-from ui import LIGHT, MUTED, frame, heading_rule, panel
+from ui import LIGHT, MUTED, panel
 
 
 class PowerTrace:
     START, END = 0, 24
     CELLS = frozenset(range(25)) - {7, 12, 15, 20}
-    CELL = 49
-    SIZE = 600
-    DIRECTIONS = {p.SDLK_w: (0,-1), p.SDLK_UP: (0,-1), p.SDLK_s: (0,1), p.SDLK_DOWN: (0,1),
-                  p.SDLK_a: (-1,0), p.SDLK_LEFT: (-1,0), p.SDLK_d: (1,0), p.SDLK_RIGHT: (1,0)}
+    CELL = 58
+    LEFT, TOP = 495, 501
+    COMPLETION_HOLD = .68
+    DIRECTIONS = {p.SDLK_w: (0, -1), p.SDLK_UP: (0, -1), p.SDLK_s: (0, 1), p.SDLK_DOWN: (0, 1),
+                  p.SDLK_a: (-1, 0), p.SDLK_LEFT: (-1, 0), p.SDLK_d: (1, 0), p.SDLK_RIGHT: (1, 0)}
 
     def __init__(self):
         self.path = [self.START]
-        self.dragging = False
+        self.cursor = None
         self.status = ""
+        self.feedback_time = 0.0
 
     @property
     def solved(self):
-        return self.path[-1] == self.END and len(self.path) == len(self.CELLS)
+        return self.path[-1] == self.END
 
     def select(self, cell):
         if cell not in self.CELLS or self.solved:
             return
         here = self.path[-1]
-        distance = abs(here % 5 - cell % 5) + abs(here // 5 - cell // 5)
-        if distance != 1:
+        if abs(here % 5 - cell % 5) + abs(here // 5 - cell // 5) != 1:
             return
         if len(self.path) > 1 and cell == self.path[-2]:
             self.path.pop()
             self.status = ""
         elif cell in self.path:
-            self.status = "이미 지난 칸이다."
+            self.status = "이미 켠 칸입니다."
         elif cell == self.END and len(self.path) != len(self.CELLS) - 1:
-            self.status = "회색 칸을 모두 지나야 한다."
+            self.status = "회색 패널을 모두 켜고 마지막에 코어로 들어가세요."
         else:
             self.path.append(cell)
             self.status = ""
 
     def key(self, key):
+        self.cursor = None
+        if self.solved:
+            return
         if key == p.SDLK_r:
             self.path[:] = [self.START]
             self.status = ""
@@ -52,79 +58,110 @@ class PowerTrace:
             if 0 <= x < 5 and 0 <= y < 5:
                 self.select(y * 5 + x)
 
-    def cell_at(self, px, py, x):
-        col, row = (px - (x + 36)) // self.CELL, (470 - py) // self.CELL
+    @classmethod
+    def cell_at(cls, point):
+        px, py = point
+        col, row = math.floor((px - cls.LEFT) / cls.CELL), math.floor((cls.TOP - py) / cls.CELL)
         return row * 5 + col if 0 <= col < 5 and 0 <= row < 5 else None
 
-    def trace_to(self, cell):
-        if cell not in self.CELLS:
-            return
-        here = self.path[-1]
-        if here == cell:
-            return
-        if cell % 5 == here % 5:
-            stride = 5 if cell > here else -5
-        elif cell // 5 == here // 5:
-            stride = 1 if cell > here else -1
-        else:
-            return
-        for point in range(here + stride, cell + stride, stride):
-            previous = self.path[-1]
-            self.select(point)
-            if previous == self.path[-1]:
-                break
+    def drag_to(self, point):
+        ax, ay = self.cursor
+        dx, dy = point[0] - ax, point[1] - ay
+        count = max(1, math.ceil(math.hypot(dx, dy) / 3))
+        last = self.cell_at(self.cursor)
+        for i in range(1, count + 1):
+            cell = self.cell_at((ax + i * dx / count, ay + i * dy / count))
+            if cell != last:
+                if last == self.path[-1]:
+                    self.select(cell)
+                last = cell
+        self.cursor = point
 
-    def pointer(self, event, x):
-        cell = self.cell_at(event.x, 719 - event.y, x)
+    def pointer(self, event):
+        point = event.x, 719 - event.y
         if event.type == p.SDL_MOUSEMOTION:
-            if self.dragging:
-                self.trace_to(cell)
+            if self.cursor is not None:
+                self.drag_to(point)
         elif event.button == p.SDL_BUTTON_LEFT:
             if event.type == p.SDL_MOUSEBUTTONDOWN:
-                self.dragging = cell in self.CELLS
+                cell = self.cell_at(point)
                 self.select(cell)
+                self.cursor = point if cell == self.path[-1] else None
             else:
-                if self.dragging:
-                    self.trace_to(cell)
-                self.dragging = False
+                if self.cursor is not None:
+                    self.drag_to(point)
+                self.cursor = None
 
-    def draw(self, ui, x):
-        frame(x, 151, self.SIZE, 415)
-        ui.heading.draw(x + 35, 531, "복원실 차단기")
-        ui.small.draw(x + 562, 529, "Q 닫기", MUTED, "right")
-        heading_rule(x + 36, 503, 528)
-        green = (134, 216, 173)
-        occupied = set(self.path)
+    @staticmethod
+    def polygon(renderer, points, color):
+        vertices = [p.SDL_Vertex(p.SDL_FPoint(x, 720 - y), p.SDL_Color(*color, 255), p.SDL_FPoint())
+                    for x, y in points]
+        mesh = [v for i in range(1, len(vertices) - 1) for v in (vertices[0], vertices[i], vertices[i + 1])]
+        p.SDL_RenderGeometry(renderer, None, (p.SDL_Vertex * len(mesh))(*mesh), len(mesh), None, 0)
 
-        def cell_corner(cell):
-            return x + 36 + cell % 5 * self.CELL, 470 - (cell // 5 + 1) * self.CELL
+    @classmethod
+    def clipped_tile(cls, renderer, x, y, size, cut, color):
+        points = [(x + cut, y), (x + size - cut, y), (x + size, y + cut),
+                  (x + size, y + size - cut), (x + size - cut, y + size),
+                  (x + cut, y + size), (x, y + size - cut), (x, y + cut)]
+        cls.polygon(renderer, points, color)
 
+    def draw(self, ui):
+        panel(0, 0, 1280, 720, (5, 15, 25), 230)
+        cyan = (99, 217, 235)
+        for i in range(14):
+            pad = 15 - i
+            panel(476 - pad, 195 - pad, 328 + 2 * pad, 324 + 2 * pad, cyan, 3)
+        panel(476, 195, 328, 324, (64, 151, 169))
+        panel(478, 197, 324, 320, (10, 25, 35))
+        for x in (471, 796):
+            for y in (190, 514):
+                panel(x, y, 13, 2, cyan)
+                panel(x if x == 471 else x + 11, y if y == 190 else y - 10, 2, 12, cyan)
+
+        renderer = p.clear_canvas.__globals__["renderer"]
+        visited = set(self.path)
+        active = self.path[-1]
         for cell in range(25):
-            cx, cy = cell_corner(cell)
-            color = (33, 48, 49)
-            if cell in self.CELLS:
-                color = (68, 76, 77)
-            if cell in occupied:
-                color = (52, 87, 75)
-            if cell == self.END:
-                color = (118, 91, 55)
-            panel(cx + 2, cy + 2, 45, 45, color)
-        for a, b in zip(self.path, self.path[1:]):
-            ax, ay = cell_corner(a)
-            bx, by = cell_corner(b)
-            panel(min(ax, bx) + 21, min(ay, by) + 21, abs(bx - ax) + 7, abs(by - ay) + 7, green)
-        for cell, label in ((self.START, "시작"), (self.END, "도착")):
-            cx, cy = cell_corner(cell)
-            panel(cx + 4, cy + 15, 41, 19, (61, 87, 76) if cell == self.START else (118, 91, 55))
-            ui.small.draw(cx + 24, cy + 24, label, LIGHT, "center")
-        if len(self.path) > 1:
-            cx, cy = cell_corner(self.path[-1])
-            panel(cx + 19, cy + 19, 11, 11, (185, 243, 200))
+            x = self.LEFT + cell % 5 * self.CELL + 3
+            y = self.TOP - (cell // 5 + 1) * self.CELL + 3
+            if cell not in self.CELLS:
+                rim, body = (41, 95, 115), (30, 66, 82)
+            elif cell in visited:
+                rim, body = (232, 190, 85), (130, 105, 52)
+            else:
+                rim, body = (91, 111, 117), (48, 65, 72)
+            if cell == active:
+                rim = (255, 224, 123)
+                if self.cursor is not None:
+                    body = (154, 122, 55)
+            self.clipped_tile(renderer, x, y, 52, 8, rim)
+            self.clipped_tile(renderer, x + 2, y + 2, 48, 7, body)
+            panel(x + 9, y + 44, 33, 1, rim, 135)
+            if cell in (self.START, self.END):
+                cx, cy = x + 26, y + 29
+                gold = (255, 223, 115) if cell in visited or cell == self.START else (188, 153, 80)
+                self.polygon(renderer, ((cx, cy + 12), (cx + 12, cy), (cx, cy - 12), (cx - 12, cy)), gold)
+                self.polygon(renderer, ((cx, cy + 8), (cx + 8, cy), (cx, cy - 8), (cx - 8, cy)), body)
+                if cell == self.START:
+                    panel(cx - 2, cy, 4, 13, gold)
+                else:
+                    self.polygon(renderer, ((cx, cy + 5), (cx + 5, cy), (cx, cy - 5), (cx - 5, cy)), gold)
+                ui.small.draw(cx, y + 10, "시작" if cell == self.START else "코어", LIGHT, "center")
+            if cell == active:
+                for bx in (x - 2, x + 46):
+                    for by in (y - 2, y + 52):
+                        panel(bx, by, 8, 2, cyan)
 
-        tx = x + 317
-        ui.body.draw(tx, 457, f"회색 칸  {len(self.path) - 1 - (self.END in self.path)} / {len(self.CELLS) - 2}", green)
-        for i, line in enumerate(("시작에서 선을 긋고", "회색 칸을 한 번씩 지나", "마지막에 도착 칸을 잇는다.")):
-            ui.small.draw(tx, 403 - i * 27, line, LIGHT)
-        ui.small.draw(tx, 280, self.status or "직전 칸으로 되돌릴 수 있다.", MUTED)
-        heading_rule(x + 36, 202, 528)
-        ui.small.draw(x + 36, 177, "드래그 / 방향키    Backspace 한 칸 취소    R 초기화", MUTED)
+        count = len(self.path) - 1 - (self.END in visited)
+        ui.heading.draw(640, 605, "차단기 전력 연결", LIGHT, "center")
+        ui.small.draw(640, 571, "시작에서 회색 패널을 전부 켜고 코어까지 이동하세요.", MUTED, "center")
+        ui.body.draw(640, 543, f"{count:02d} / {len(self.CELLS) - 2:02d}", cyan, "center")
+        panel(365, 172, 550, 1, (61, 99, 113))
+        ui.small.draw(640, 147, self.status or "클릭·드래그 / 방향키   R 초기화   Q 닫기",
+                      (252, 208, 124) if self.status else MUTED, "center")
+        if self.solved:
+            panel(389, 332, 502, 56, (10, 37, 51), 239)
+            panel(389, 386, 502, 1, cyan)
+            panel(389, 332, 502, 1, cyan)
+            ui.heading.draw(640, 360, "회로 연결 완료", (162, 239, 241), "center")

@@ -109,7 +109,7 @@ class Restoration(Game):
     def close_panels(self):
         super().close_panels()
         self.circuit_open = False
-        self.circuit.dragging = False
+        self.circuit.cursor = None
         self.assembly_open = False
         self.dragged = None
 
@@ -208,9 +208,9 @@ class Restoration(Game):
                           "함정 전원을 차단한 상태에서 진입해야 한다.")
 
     def finish_circuit(self):
-        if not (self.circuit_open and self.circuit.solved):
+        if not (self.circuit_open and self.circuit.solved and self.room.power):
             return
-        self.circuit_open = self.circuit.dragging = False
+        self.circuit.cursor = None
         self.room.power = False
         self.notify("전원 차단 · 복원실 함정이 모두 꺼졌다.")
         self.record("workshop-power", "복원실 전원 차단", ("우회 회로를 연결해 이 방의 함정을 차단했다.",))
@@ -227,7 +227,8 @@ class Restoration(Game):
             return True
         if self.circuit_open:
             if key == p.SDLK_ESCAPE:
-                self.circuit_open = self.circuit.dragging = False
+                self.circuit_open = False
+                self.circuit.cursor = None
             else:
                 self.circuit.key(key)
                 self.finish_circuit()
@@ -240,7 +241,7 @@ class Restoration(Game):
 
     def handle_pointer(self, event):
         if self.circuit_open:
-            self.circuit.pointer(event, self.panel_x(self.circuit.SIZE))
+            self.circuit.pointer(event)
             self.finish_circuit()
             return
         point = event.x, 719 - event.y
@@ -259,10 +260,11 @@ class Restoration(Game):
                 self.fit_piece(self.dragged)
             self.dragged = None
 
-    def panel_x(self, width):
-        return 24 if self.reporter.x > 835 else 1256 - width
-
     def update(self, dt, horizontal, vertical):
+        if self.circuit_open and self.circuit.solved:
+            self.circuit.feedback_time += dt
+            if self.circuit.feedback_time >= self.circuit.COMPLETION_HOLD:
+                self.circuit_open = False
         self.room.pulse += dt
         super().update(dt, horizontal, vertical)
         if not (self.rehearsal or self.caught or self.stage_complete or self.reporter.hidden):
@@ -332,7 +334,7 @@ class Restoration(Game):
 
     def draw_modal(self):
         if self.circuit_open:
-            self.circuit.draw(self.ui, self.panel_x(self.circuit.SIZE))
+            self.circuit.draw(self.ui)
             return True
         if self.assembly_open:
             self.draw_assembly()
