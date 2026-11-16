@@ -236,8 +236,10 @@ class Vault(CampaignRoom):
         return True
 
     def map_labels(self):
-        return {"north-door": "금고", "wall-locker": "사물함", "uv-mark": "정비함",
-                "lockbox": "근무일지"}
+        return {"north-door": "금고", "wall-locker": "사물함", "lockbox": "잠금 수납장"}
+
+    def map_hints(self):
+        return {} if self.known else {"uv-mark": "정비함 조사"}
 
     def draw_clear(self):
         frame(335, 235, 610, 247)

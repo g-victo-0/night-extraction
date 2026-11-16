@@ -286,28 +286,12 @@ class Restoration(Game):
             else:
                 self.notice = ""
 
-    def draw_map(self):
-        frame(208, 75, 864, 570)
-        self.ui.heading.draw(242, 610, "복원실 도면")
-        self.ui.small.draw(1036, 610, "Caps Lock / Q 닫기", align="right")
-        x, y, width = 260, 136, 760
-        scale = width / 1672
-        self.room.draw_overview(x, y, width)
-        for l, b, r, t in self.room.layout["hazards"]:
-            panel(x + l * scale, y + b * scale, (r-l) * scale, (t-b) * scale,
-                  (224, 93, 61) if self.room.power else (89, 179, 148), 195)
-        labels = {"switch": "차단기", "workbench": "조립 작업대"}
-        if 0 not in self.fragments:
-            labels["intake-cabinet"] = "입구 수납장"
-        if 1 not in self.fragments:
-            labels["drying-bench"] = "건조대"
-        for item in self.room.targets:
-            if item.name in labels:
-                self.ui.map_label(x + item.x * scale, y + (item.y + 34) * scale, labels[item.name])
-        self.ui.map_label(x + self.room.spawn[0] * scale, y + 32, "남쪽 통로 · 서고")
-        panel(x + self.reporter.x * scale - 4, y + self.reporter.y * scale - 4, 8, 8, (245, 207, 123))
-        self.ui.small.draw(244, 108, "붉은 띠: 작동 중인 함정" if self.room.power else "녹색 띠: 차단된 함정", MUTED)
-        self.ui.small.draw(1036, 108, "금색 표시: 내 위치", align="right")
+    def map_labels(self):
+        return {"north-door": "북문", "wall-locker": "사물함",
+                "switch": "차단기", "workbench": "조립 작업대"}
+
+    def map_hints(self):
+        return {"intake-cabinet": "입구 수납장 점검"} if 0 not in self.fragments else {}
 
     def draw_dials(self):
         x = self.panel_x(440)

@@ -10,7 +10,6 @@ from ui import INK, LIGHT, MUTED, frame, heading_rule, panel
 class PaperPiece:
     heading: str
     text: str
-    source: str
 
 
 def contains(box, point):
@@ -149,9 +148,8 @@ class PaperPuzzle:
                 ui.small.draw(bx + bw - 8, by + bh - 10, str(number), INK, "right")
             else:
                 panel(*box, (26, 38, 40))
-                text = "배치함" if piece in self.slots else self.pieces[piece].source
-                if piece != self.held:
-                    ui.small.draw(bx + bw / 2, by + bh / 2, text, MUTED, "center")
+                if piece in self.slots and piece != self.held:
+                    ui.small.draw(bx + bw / 2, by + bh / 2, "배치함", MUTED, "center")
         for index, box in enumerate(board):
             bx, by, bw, bh = box
             panel(*box, (52, 65, 61) if index == self.focus else (35, 47, 48))

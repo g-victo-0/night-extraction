@@ -206,24 +206,11 @@ class CampaignRoom(Game):
         self.special, self.prompt = name, prompt
         self.reporter.stop()
 
-    def draw_map(self):
-        frame(208, 75, 864, 570)
-        self.ui.heading.draw(242, 610, self.room.name + " 도면")
-        self.ui.small.draw(1036, 610, "Caps Lock / Q 닫기", align="right")
-        x, y, width = 260, 136, 760
-        factor = width / 1672
-        self.room.draw_overview(x, y, width)
-        for name, label in self.map_labels().items():
-            item = self.targets[name]
-            self.ui.map_label(x + item.x * factor, y + item.y * factor + 13, label)
-        passage = self.room.south_passage
-        if passage:
-            self.ui.map_label(x + passage.x * factor, y + passage.y * factor, "이전 구역")
-        panel(x + self.reporter.x * factor - 4, y + self.reporter.y * factor - 4, 8, 8, (245, 207, 123))
-        self.ui.small.draw(244, 108, "금색 표시 · 내 위치", MUTED)
-
     def map_labels(self):
-        return {"north-door": "북쪽", "wall-locker": "사물함"}
+        return {"north-door": "북문", "wall-locker": "사물함"}
+
+    def map_hints(self):
+        return {}
 
     def draw_modal(self):
         if self.bag_open and not self.journal_open:

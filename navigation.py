@@ -16,6 +16,19 @@ class Navigator:
             if not room.blocks(x, y)
         }
         self.edges = {}
+        self._patrol_route = None
+        self._patrol_legs = ()
+
+    def patrol_legs(self, route):
+        waypoints = tuple(map(tuple, route))
+        if waypoints != self._patrol_route:
+            self._patrol_route = waypoints
+            self._patrol_legs = tuple(
+                (start, *self.path(start, end))
+                for start, end in zip(waypoints, waypoints[1:] + waypoints[:1])
+                if start != end and not self.room.blocks(*start)
+            )
+        return self._patrol_legs
 
     def closest_walkable(self, position):
         return min((point for point in self.nodes if not self.room.blocks(*point)),

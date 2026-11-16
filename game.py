@@ -8,6 +8,7 @@ from ledger_case import LedgerCase
 from paper_puzzle import PaperPiece, PaperPuzzle
 from effects import uv_beam
 from guard import SightGuard
+from investigation_map import draw_investigation_map
 from player import Reporter
 from room import Archive
 from ui import Interface, frame, panel
@@ -36,10 +37,10 @@ class Game:
         self.case = LedgerCase(seed)
         transfer = self.case.records[self.case.anomalies()[0]]
         self.archive_paper = PaperPuzzle("찢어진 송금 전표", (
-            PaperPiece("송금 전표", transfer.reference, "남동쪽 자료철"),
-            PaperPiece("신청 거래처", transfer.vendor, "북서쪽 정리표"),
-            PaperPiece("실수취 계좌", transfer.actual, "자료철에 UV"),
-            PaperPiece("정정 승인", "승인 전 송금", "열람대 UV 메모"),
+            PaperPiece("송금 전표", transfer.reference),
+            PaperPiece("신청 거래처", transfer.vendor),
+            PaperPiece("실수취 계좌", transfer.actual),
+            PaperPiece("정정 승인", "승인 전 송금"),
         ), (2, 0, 3, 1))
         self.noise_time = self.boost = 0.0
         self.journal = Journal()
@@ -346,9 +347,9 @@ class Game:
         if self.progress.north_code_found:
             return "북문에서 개방표 제시"
         if self.progress.uv_clue_read:
-            if not self.progress.catalogue_read:
-                return "북서쪽 정리표에서 전표 조각 찾기"
-            return "남동쪽 자료철에서 송금 전표 복원"
+            if len(self.archive_paper.found) < 4:
+                return "찢어진 송금 전표 조각 찾기"
+            return "송금 전표 조각 맞추기"
         if self.progress.uv_owned:
             return "열람대 제보 메모에 UV 사용"
         if self.room.map_collected:
@@ -412,19 +413,13 @@ class Game:
             self.finish_archive_paper()
 
     def draw_map(self):
-        frame(208, 75, 864, 570)
-        self.ui.heading.draw(242, 610, "서고 지도")
-        self.ui.small.draw(1036, 610, "Caps Lock / Q  닫기", align="right")
-        factor = 760 / 1672
-        x_offset, y_offset = 260, 136
-        self.room.draw_overview(x_offset, y_offset, 760)
-        point = (self.room.locker.x, self.room.locker.y - 22) if self.reporter.hidden else (self.reporter.x, self.reporter.y)
-        panel(x_offset + point[0] * factor - 5, y_offset + point[1] * factor - 5, 10, 10, (243, 211, 132))
-        self.ui.map_label(640, 551, "북문")
-        self.ui.map_label(640, 166, "남문")
-        self.ui.map_label(340, 478, "사물함")
-        self.ui.small.draw(244, 108, "금색 표시  현재 위치", (234, 210, 148))
-        self.ui.small.draw(1036, 108, "책장과 벽  이동 불가", align="right")
+        draw_investigation_map(self)
+
+    def map_labels(self):
+        return {"north-door": "북문", "south-locked": "남문", "wall-locker": "사물함"}
+
+    def map_hints(self):
+        return {} if self.progress.bonus_record else {"northwest-books": "정리표에 숨긴 자료"}
 
     def interaction_text(self, item):
         names = {"reading-table": "중앙 열람대", "wall-locker": "벽면 사물함", "north-door": "복원실 북문",
@@ -501,12 +496,8 @@ class Game:
             self.ui.document(title, lines, self.reporter.x, kind=self.reading_kind)
             return
         if self.puzzle_open:
-            if 2 not in self.archive_paper.found:
-                hint = "1번 UV 키트를 장착한 뒤 R로 자료철을 비춘다."
-            elif len(self.archive_paper.found) < 4:
-                hint = "빈칸에 적힌 조사 지점에 조각이 남아 있다."
-            else:
-                hint = "종잇조각 네 개를 오른쪽 틀에 맞춘다."
+            hint = ("모은 조각을 복원 틀에 맞춘다." if len(self.archive_paper.found) == 4
+                    else "찢어진 송금 전표 조각을 더 찾아야 한다.")
             self.archive_paper.draw(self.ui, self.reporter.x, hint=hint)
             return
         self.ui.room_heading(self.room.map_collected, self.room.name)

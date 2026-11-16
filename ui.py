@@ -236,10 +236,10 @@ class Interface:
         if kind in ("uv-note", "uv-revealed", "vault-mark"):
             self.small.draw(x + width - 32, y + 23, "R  UV", (87, 52, 111), "right")
 
-    def map_label(self, x, y, text):
+    def map_label(self, x, y, text, *, color=LIGHT):
         width = self.small.measure(text)[0] + 18
         frame(x - width / 2, y - 13, width, 28)
-        self.small.draw(x, y + 1, text, align="center")
+        self.small.draw(x, y + 1, text, color, "center")
 
     def objective(self, text):
         label = "목표  " + text

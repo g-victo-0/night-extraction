@@ -33,10 +33,10 @@ class Gallery(CampaignRoom):
     def __init__(self, previous):
         super().__init__(previous, "gallery", Campaign())
         self.ledger_paper = PaperPuzzle("찢어진 반출 장부", (
-            PaperPiece("반출 장부", "야간 운반 건", "중앙 장부"),
-            PaperPiece("교대 메모", "교대 후 통과", "서쪽 서가"),
-            PaperPiece("출입문 기록", "북문 개방", "중앙 서가"),
-            PaperPiece("봉인 사본", "별 표식", "동쪽 서가"),
+            PaperPiece("반출 장부", "야간 운반 건"),
+            PaperPiece("교대 메모", "교대 후 통과"),
+            PaperPiece("출입문 기록", "북문 개방"),
+            PaperPiece("봉인 사본", "별 표식"),
         ), (1, 3, 0, 2))
         self.solved = self.permit = False
         self.check = "closed"
@@ -99,7 +99,7 @@ class Gallery(CampaignRoom):
             self.hide_in_locker()
         elif name == "gallery-map":
             self.room.map_collected = True
-            self.read("감시회랑 도면", "서쪽 교대 메모, 중앙 출입문 기록, 동쪽 봉인 사본.",
+            self.read("감시회랑 도면", "누군가 서쪽 서가에 메모를 붙여 두었다.",
                       "Caps Lock으로 확인한다. 발소리를 줄이려면 Shift를 누른 채 걷자.")
         elif name == "shift-log":
             self.ledger_paper.found.add(1)
@@ -248,7 +248,7 @@ class Gallery(CampaignRoom):
     def draw_modal(self):
         if self.special == "ledger":
             hint = ("조각 네 개를 맞추면 반출 기록을 읽을 수 있다." if len(self.ledger_paper.found) == 4
-                    else "빈칸에 적힌 서가를 조사해 남은 조각을 찾자.")
+                    else "아직 찾지 못한 반출 장부 조각이 있다.")
             self.ledger_paper.draw(self.ui, self.reporter.x, hint=hint)
             return True
         return super().draw_modal()
@@ -268,11 +268,13 @@ class Gallery(CampaignRoom):
         super().draw()
 
     def map_labels(self):
-        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문",
-                  "shift-log": "교대", "door-log": "문 기록", "seal-copy": "봉인"}
+        labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문"}
         if self.campaign.key_hint and not self.campaign.key:
             labels["emergency-key"] = "비상열쇠"
         return labels
+
+    def map_hints(self):
+        return {"shift-log": "서가에 붙은 메모"} if 1 not in self.ledger_paper.found else {}
 
     def bonus_records(self):
         return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
