@@ -352,7 +352,6 @@ class Application:
             for i in range(25):
                 panel(828 - i * 6, 0, 6, 720, shade, 255 * (1 - i / 25) ** 1.7)
 
-        self.small.draw(x, 526, self.game.room.name, (195, 142, 105))
         title = self.heading.fit(self.game.capture_reason, 350)
         self.heading.draw(x, 463, title, LIGHT)
         self.small.draw(x, 402, "확보한 기록과 도구는 유지됩니다.", MUTED)
