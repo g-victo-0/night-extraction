@@ -374,12 +374,3 @@ class Interface:
         self.heading.draw(640, 424, reason, (239, 154, 126), "center")
         self.small.draw(640, 368, "발견한 물건과 취재 기록은 보존된다.", MUTED, "center")
         self.body.draw(640, 294, "E  입구에서 다시 시도", align="center")
-
-    def stage_clear(self, bonus):
-        panel(0, 0, 1280, 720, (7, 14, 20), 155)
-        frame(280, 170, 720, 380)
-        self.small.draw(640, 510, "첫 번째 구역 · 서고", MUTED, "center")
-        self.heading.draw(640, 458, "서고를 벗어났다", align="center")
-        self.body.draw(640, 398, "북문 너머로 복원실이 보인다.", align="center")
-        self.small.draw(640, 330, "북문 개방표 확보 · 보조 기록 " + ("1" if bonus else "0") + " / 3", (174, 204, 181), "center")
-        self.small.draw(640, 220, "E  복원실 진입      Esc  일시정지", MUTED, "center")

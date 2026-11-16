@@ -6,7 +6,7 @@ from pathlib import Path
 import pico2d as p
 
 from capture_scene import CaptureScene
-from game import BACKTRACK_DESTINATIONS, BACKTRACK_DURATION, Game
+from game import FORWARD_DESTINATIONS, Game
 from gallery import Gallery
 from vault import Vault
 from player import Reporter
@@ -212,9 +212,6 @@ class Application:
                 return True
             if event.type != p.SDL_KEYDOWN:
                 return True
-            if event.key == p.SDLK_e and self.game.stage_complete and self.game.complete_time >= 0.9:
-                self.advance()
-                return True
             if event.key == p.SDLK_q and self.game.modal_open:
                 self.game.handle_key(p.SDLK_ESCAPE)
                 return True
@@ -291,7 +288,7 @@ class Application:
         self.game.rehearsal = rehearsal
         self.game.selected_slot = selected_slot
         self.game.boost = boost
-        if rehearsal:
+        if rehearsal or destination in FORWARD_DESTINATIONS:
             self.game.toast_time = 0
 
     def update(self, dt, horizontal, vertical, quiet=False):
@@ -301,13 +298,8 @@ class Application:
             if self.game.caught:
                 self.capture = CaptureScene(self.game)
                 self.show("capture")
-            elif self.game.stage_complete:
-                destination = self.game.next_room
-                if destination in BACKTRACK_DESTINATIONS:
-                    if self.game.complete_time >= BACKTRACK_DURATION:
-                        self.advance()
-                elif self.game.rehearsal and self.game.complete_time >= .9 and destination != "ending":
-                    self.advance()
+            elif self.game.stage_complete and self.game.transition_ready():
+                self.advance()
         elif self.screen == "capture" and self.capture.update(dt):
             self.finish_capture()
 

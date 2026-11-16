@@ -5,8 +5,9 @@ from unittest.mock import patch
 import pico2d as p
 
 from gallery import Gallery
-from game import Game
+from game import DOOR_OPEN_DURATION, FORWARD_DURATION, Game
 from menu import Application
+from restoration import Restoration
 from vault import Vault
 
 
@@ -31,6 +32,53 @@ class CampaignToolsTests(unittest.TestCase):
 
     def key(self, key):
         self.app.handle_event(SimpleNamespace(type=p.SDL_KEYDOWN, key=key))
+
+    def test_one_press_transitions_each_forward_door_without_a_confirmation(self):
+        archive = self.app.game = self.app.archive = Game()
+        self.app.gallery = None
+        archive.progress.north_code_found = True
+        destinations = (Restoration, Gallery, Vault)
+        for room_type in destinations:
+            previous = self.app.game
+            if isinstance(previous, Restoration):
+                previous.progress.guard_badge = True
+                previous.room.power = False
+            elif isinstance(previous, Gallery):
+                previous.permit = True
+                previous.check = "passed"
+            self.press_north(previous)
+            self.assertTrue(previous.stage_complete)
+            self.app.update(DOOR_OPEN_DURATION, 0, 0)
+            self.assertIs(self.app.game, previous)
+            self.assertEqual(previous.room.north_door.open_amount, 1)
+            self.app.update(FORWARD_DURATION - DOOR_OPEN_DURATION + 0.01, 0, 0)
+            self.assertIsInstance(self.app.game, room_type)
+            self.assertEqual(self.app.game.toast_time, 0)
+
+    def press_north(self, game):
+        item = game.room.north_door
+        game.reporter.x, game.reporter.y = item.x, item.y - 37
+        game.reporter.direction = "up"
+        self.key(p.SDLK_e)
+
+    def test_vault_opens_before_releasing_documents_and_stays_open(self):
+        vault = self.app.game = self.app.vault = Vault(self.gallery)
+        vault.known = True
+        self.press_north(vault)
+        vault.entered = vault.code.copy()
+        self.key(p.SDLK_e)
+        self.assertTrue(vault.safe_open)
+        self.assertFalse(vault.campaign.documents)
+        self.key(p.SDLK_e)
+        self.app.update(vault.SAFE_OPEN_DURATION / 2, 0, 0)
+        self.assertFalse(vault.campaign.documents)
+        self.assertAlmostEqual(vault.room.north_door.open_amount, 0.5)
+        self.app.update(vault.SAFE_OPEN_DURATION / 2, 0, 0)
+        self.assertTrue(vault.campaign.documents)
+        self.assertFalse(vault.room.north_door.occupied)
+        self.key(p.SDLK_SPACE)
+        vault.reenter()
+        self.assertEqual(vault.room.north_door.open_amount, 1)
 
     def test_inventory_switches_without_consuming_and_keeps_selection_in_next_room(self):
         gallery = self.gallery

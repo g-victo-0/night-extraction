@@ -92,7 +92,7 @@ class Archive:
             self.furniture.append(Furniture(data, images[filename]))
         self.obstacles = self.layout["fixedObstacles"] + [item.bounds for item in self.furniture]
         self.locker = self.load_point("wall-locker", self.layout["locker"])
-        self.north_door = self.load_point("north-door", self.layout["exit"], SlidingGate)
+        self.north_door = self.make_north_door()
         self.stations = [self.load_point(data["id"], data) for data in self.layout.get("stations", [])]
         self.south_passage = next((point for point in self.stations if point.name == "south-passage"), None)
         interactable = [item for item, data in zip(self.furniture, self.layout["furniture"])
@@ -104,6 +104,9 @@ class Archive:
         self.targets.sort(key=lambda item: item.y)
         self.patrol = self.layout["patrol"]
         self.full_patrol = self.layout.get("fullPatrol", self.patrol)
+
+    def make_north_door(self):
+        return self.load_point("north-door", self.layout["exit"], SlidingGate)
 
     @staticmethod
     def load_point(name, data, point_type=InteractionPoint):

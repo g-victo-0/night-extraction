@@ -7,7 +7,7 @@ from paper_puzzle import PaperPiece, PaperPuzzle
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
-from room import ASSETS
+from room import ASSETS, Archive
 from ui import LIGHT, MUTED, frame, panel
 
 
@@ -31,7 +31,7 @@ class Gallery(CampaignRoom):
     return_destination = "restoration-return"
 
     def __init__(self, previous):
-        super().__init__(previous, "gallery", Campaign())
+        super().__init__(previous, Archive("gallery"), Campaign())
         self.ledger_paper = PaperPuzzle("찢어진 반출 장부", (
             PaperPiece("반출 장부", "야간 운반 건"),
             PaperPiece("교대 메모", "교대 후 통과"),
@@ -263,7 +263,7 @@ class Gallery(CampaignRoom):
             return
         if self.next_room == "ending":
             panel(0, 0, 1280, 720, (10, 15, 18))
-            self.draw_clear()
+            self.draw_results()
             return
         super().draw()
 
@@ -280,10 +280,7 @@ class Gallery(CampaignRoom):
         return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
                     "vault-extra" in self.journal.entries))
 
-    def draw_clear(self):
-        if self.next_room != "ending":
-            super().draw_clear()
-            return
+    def draw_results(self):
         panel(0, 0, 1280, 720, (7, 14, 18), 180)
         frame(292, 194, 696, 338)
         self.ui.small.draw(640, 480, "야간 반출  /  취재 종료", MUTED, "center")

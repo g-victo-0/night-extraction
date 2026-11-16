@@ -8,8 +8,8 @@ from direction import DIRECTIONS
 from effects import alarm_lighting
 from game import Game
 from guard import SightGuard
-from room import ASSETS, Archive, SCALE
-from ui import DARK, LIGHT, MUTED, frame, panel
+from room import ASSETS, SCALE
+from ui import frame, panel
 
 
 @dataclass
@@ -35,9 +35,10 @@ class CampaignRoom(Game):
     QUIET_FOOTSTEP_RADIUS = 60
     LOUD_NOISE_RADIUS = 425
     DECOY_FLIGHT_TIME = 0.38
+    ALARM_BADGE_X = 559
 
-    def __init__(self, previous, layout, campaign):
-        super().__init__(room=Archive(layout))
+    def __init__(self, previous, room, campaign):
+        super().__init__(room=room)
         self.progress = previous.progress
         self.run_stats = previous.run_stats
         self.journal = previous.journal
@@ -242,12 +243,7 @@ class CampaignRoom(Game):
     def draw(self):
         super().draw()
         if self.campaign.alarm and not self.stage_complete:
-            frame(559, 669, 162, 29, (35, 27, 24))
-            panel(569, 680, 4, 6, (193, 104, 65))
-            self.ui.small.draw(648, 684, "침입자 발생", (231, 173, 125), "center")
-
-    def draw_clear(self):
-        frame(320, 235, 640, 250)
-        self.ui.heading.draw(640, 427, self.room.name + " 통과", align="center")
-        self.ui.body.draw(640, 363, "북문 너머 기밀문서고", align="center")
-        self.ui.small.draw(640, 290, "E  기밀문서고 진입    Esc  일시정지", MUTED, "center")
+            x = self.ALARM_BADGE_X
+            frame(x, 669, 162, 29, (35, 27, 24))
+            panel(x + 10, 680, 4, 6, (193, 104, 65))
+            self.ui.small.draw(x + 89, 684, "침입자 발생", (231, 173, 125), "center")

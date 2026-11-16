@@ -387,10 +387,3 @@ class Restoration(Game):
 
     def draw_caught(self):
         self.ui.caught(self.notice or "경비에게 발각됐다")
-
-    def draw_clear(self):
-        frame(300, 223, 680, 274)
-        self.ui.heading.draw(640, 431, "복원실을 통과했다", align="center")
-        self.ui.body.draw(640, 370, "출입증 확인 · 감시회랑 북문 개방", align="center")
-        self.ui.small.draw(640, 322, "북문 너머로 감시회랑이 이어진다.", MUTED, "center")
-        self.ui.small.draw(640, 266, "E  감시회랑 진입     Esc  일시정지", MUTED, "center")

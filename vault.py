@@ -8,6 +8,7 @@ from alarm_scene import AlarmScene
 from campaign_clues import SYMBOLS
 from campaign_room import CampaignRoom
 from ui import DARK, LIGHT, MUTED, frame, heading_rule
+from vault_gate import VaultRoom
 
 
 LABELS = {
@@ -22,12 +23,17 @@ LABELS = {
 
 class Vault(CampaignRoom):
     return_destination = "gallery-return"
+    SAFE_OPEN_DURATION = .62
+    ALARM_BADGE_X = 384
 
     def __init__(self, previous):
-        super().__init__(previous, "vault", previous.campaign)
+        super().__init__(previous, VaultRoom(), previous.campaign)
+        self.room.north_door.envelope = self.ui.envelope_image
         self.code = random.sample(range(len(SYMBOLS)), 3)
         self.known = False
         self.safe_open = False
+        self.safe_time = 0.0
+        self.collect_when_open = False
         self.entered = [0, 0, 0]
         self.position = 0
         self.intro = None
@@ -51,6 +57,16 @@ class Vault(CampaignRoom):
 
     def update(self, dt, horizontal, vertical):
         if self.intro is None:
+            if self.safe_open and self.safe_time < self.SAFE_OPEN_DURATION:
+                self.safe_time = min(self.SAFE_OPEN_DURATION, self.safe_time + dt)
+                t = self.safe_time / self.SAFE_OPEN_DURATION
+                self.room.north_door.open_amount = t * t * (3 - 2 * t)
+                if t == 1 and self.collect_when_open:
+                    self.collect_when_open = False
+                    if (not self.modal_open and not self.reporter.hidden
+                            and self.room.interaction(self.reporter) is self.room.north_door):
+                        self.take_documents()
+                        return
             super().update(dt, horizontal, vertical)
             return
         self.alarm_time += dt
@@ -65,6 +81,10 @@ class Vault(CampaignRoom):
 
     def reenter(self):
         self.resume_room()
+
+    def close_panels(self):
+        super().close_panels()
+        self.collect_when_open = False
 
     def objective(self):
         if self.rehearsal:
@@ -141,7 +161,10 @@ class Vault(CampaignRoom):
                 self.read("기밀 금고", "기밀문서는 이미 확보했다.")
             elif self.rehearsal or self.safe_open:
                 self.safe_open = True
-                self.take_documents()
+                if self.room.north_door.open_amount >= 1:
+                    self.take_documents()
+                else:
+                    self.collect_when_open = True
             elif not self.known:
                 self.read("기밀 금고", "세 자리의 봉인 표식이 필요하다.", "정비함의 단서를 확인하자.")
             else:
@@ -165,6 +188,7 @@ class Vault(CampaignRoom):
     def take_documents(self):
         self.reporter.stop()
         self.campaign.documents = self.campaign.alarm = True
+        self.room.north_door.occupied = False
         self.record("documents", "기밀문서 원본", ("기부금이 흘러간 계좌와 실제 지시자의 서명이 남아 있다.",))
         self.reinforcement()
         self.intro = AlarmScene(self)
@@ -240,9 +264,3 @@ class Vault(CampaignRoom):
 
     def map_hints(self):
         return {} if self.known else {"uv-mark": "정비함 조사"}
-
-    def draw_clear(self):
-        frame(335, 235, 610, 247)
-        self.ui.heading.draw(640, 425, "기밀문서 확보", align="center")
-        self.ui.body.draw(640, 365, "감시회랑으로 돌아간다.", align="center")
-        self.ui.small.draw(640, 290, "E  감시회랑 귀환    Esc  일시정지", MUTED, "center")

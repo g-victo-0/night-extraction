@@ -16,6 +16,9 @@ from ui import Interface, frame, panel
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
 BACKTRACK_DURATION = .25
+FORWARD_DESTINATIONS = ("restoration", "gallery", "vault", "vault-return")
+DOOR_OPEN_DURATION = .52
+FORWARD_DURATION = .66
 
 
 @dataclass
@@ -234,9 +237,17 @@ class Game:
     def complete(self, destination):
         self.stage_complete = True
         self.next_room = destination
-        self.complete_time = 0.0
+        self.complete_time = (DOOR_OPEN_DURATION if destination in FORWARD_DESTINATIONS
+                              and self.room.north_door.open_amount >= 1 else 0.0)
         self.reporter.stop()
         self.uv_on = False
+
+    def transition_ready(self):
+        if self.next_room in FORWARD_DESTINATIONS:
+            return self.complete_time >= FORWARD_DURATION
+        if self.next_room in BACKTRACK_DESTINATIONS:
+            return self.complete_time >= BACKTRACK_DURATION
+        return False
 
     def resume_room(self, *, from_north=False):
         self.stage_complete = False
@@ -271,8 +282,6 @@ class Game:
 
     def handle_key(self, key):
         if self.stage_complete:
-            if key == pico2d.SDLK_r:
-                self.__init__()
             return key != pico2d.SDLK_ESCAPE
         if self.caught:
             if key == pico2d.SDLK_e:
@@ -388,9 +397,9 @@ class Game:
             self.focus_time = min(0.16, self.focus_time + dt)
 
     def update_exit_animation(self):
-        if self.next_room in ("restoration", "gallery", "vault", "vault-return"):
+        if self.next_room in FORWARD_DESTINATIONS:
             door = self.room.north_door
-            t = min(1, self.complete_time / 0.78)
+            t = min(1, self.complete_time / DOOR_OPEN_DURATION)
             door.open_amount = max(door.open_amount, t * t * (3 - 2 * t))
 
     def fail(self, reason):
@@ -445,9 +454,6 @@ class Game:
             title = "책장 · 조사함"
         return title, "책장 조사하기"
 
-    def draw_clear(self):
-        self.ui.stage_clear(self.progress.bonus_record)
-
     def draw_caught(self):
         self.ui.caught()
 
@@ -474,8 +480,6 @@ class Game:
             if self.next_room in BACKTRACK_DESTINATIONS:
                 alpha = 255 * min(1, self.complete_time / BACKTRACK_DURATION)
                 panel(0, 0, 1280, 720, (9, 14, 16), alpha)
-            elif self.complete_time >= 0.9:
-                self.draw_clear()
             return
         if self.caught:
             self.draw_caught()
