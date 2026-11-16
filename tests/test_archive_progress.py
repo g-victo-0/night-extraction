@@ -211,34 +211,37 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertFalse(self.game.reporter.hidden)
         self.assertFalse(self.game.room.blocks(self.game.reporter.x, self.game.reporter.y))
 
-    def test_guard_checks_locker_if_he_saw_player_enter_it(self):
-        self.game.guard.activate()
-        self.game.guard.delay = 0
-        self.game.guard.x, self.game.guard.y, self.game.guard.direction = 170, 680, "up"
-        self.interact(170, 726)
-        self.assertTrue(self.game.guard.known_locker)
-        for _ in range(100):
-            self.game.update(0.05, 0, 0)
-            if self.game.caught:
-                break
-        self.assertTrue(self.game.caught)
-
-    def test_guard_leaves_checked_locker_in_rehearsal(self):
+    def test_watched_locker_is_safe_while_guard_checks_and_leaves(self):
         game = self.game
-        game.rehearsal = True
         guard = game.guard
-        guard.activate()
         guard.delay = 0
         guard.x, guard.y, guard.direction = 170, 680, "up"
+        guard.state = "chase"
         self.interact(170, 726)
         self.assertTrue(guard.known_locker)
+        self.assertEqual(guard.state, "search")
         self.assertTrue(game.reporter.hidden)
-        for _ in range(60):
+        for _ in range(80):
             game.update(0.05, 0, 0)
-        self.assertFalse(game.caught)
+            self.assertFalse(game.caught)
         self.assertFalse(guard.known_locker)
         self.assertIn(guard.state, ("return", "patrol"))
         self.assertGreater(math.dist((guard.x, guard.y), (170, 726)), 35)
+
+    def test_leaving_the_locker_while_a_guard_is_at_the_door_can_trigger_capture(self):
+        game = self.game
+        guard = game.guard
+        guard.delay = 0
+        guard.x, guard.y, guard.direction = 170, 680, "up"
+        self.interact(170, 726)
+        for _ in range(10):
+            game.update(0.05, 0, 0)
+        self.assertTrue(guard.known_locker)
+        self.assertFalse(game.caught)
+        game.handle_key(pico2d.SDLK_e)
+        self.assertFalse(game.reporter.hidden)
+        game.update(0.05, 0, 0)
+        self.assertTrue(game.caught)
 
     def test_capture_closes_reading_and_retry_preserves_evidence(self):
         self.game.progress.uv_owned = True

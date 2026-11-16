@@ -10,7 +10,7 @@ from game import FORWARD_DESTINATIONS, Game
 from gallery import Gallery
 from vault import Vault
 from player import Reporter
-from room import Archive
+from room import WIDTH, Archive
 from restoration import Restoration
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 
@@ -91,7 +91,8 @@ class Application:
         if self.screen == "title":
             return [(76, 342 - i * 59, 295, 49) for i in range(4)]
         if self.screen == "game_over":
-            return [(390, 246, 240, 53), (650, 246, 240, 53)]
+            x = self.failure_menu_x()
+            return [(x, 279 - i * 58, 275, 48) for i in range(2)]
         if self.screen == "pause":
             return [(430, 403 - i * 66, 420, 52) for i in range(4)]
         if self.screen == "settings":
@@ -335,15 +336,28 @@ class Application:
             self.draw_overlay()
         self.draw_buttons()
 
+    def failure_menu_x(self):
+        return 76 if self.game.reporter.x >= WIDTH / 2 else 858
+
     def draw_game_over(self):
-        panel(0, 0, 1280, 720, (10, 12, 18), 197)
-        frame(352, 188, 576, 346, (21, 26, 30))
-        panel(354, 529, 572, 3, (168, 67, 54))
-        self.small.draw(640, 490, "GAME OVER", (221, 146, 120), "center")
-        self.heading.draw(640, 433, self.game.capture_reason, LIGHT, "center")
-        self.small.draw(640, 371, self.game.room.name + "  /  취재 중단", MUTED, "center")
-        self.small.draw(640, 329, "다시 시도하면 발견한 물건과 기록을 유지한다.", MUTED, "center")
-        self.small.draw(640, 216, "방향키 선택 · Enter 확인", MUTED, "center")
+        x = self.failure_menu_x()
+        shade = (10, 16, 20)
+        panel(0, 0, 1280, 720, shade, 62)
+        if x == 76:
+            panel(0, 0, 446, 720, shade)
+            for i in range(25):
+                panel(446 + i * 6, 0, 6, 720, shade, 255 * (1 - i / 25) ** 1.7)
+        else:
+            panel(834, 0, 446, 720, shade)
+            for i in range(25):
+                panel(828 - i * 6, 0, 6, 720, shade, 255 * (1 - i / 25) ** 1.7)
+
+        self.small.draw(x, 526, self.game.room.name, (195, 142, 105))
+        title = self.heading.fit(self.game.capture_reason, 350)
+        self.heading.draw(x, 463, title, LIGHT)
+        self.small.draw(x, 402, "확보한 기록과 도구는 유지됩니다.", MUTED)
+        panel(x, 367, 260, 1, (66, 68, 62))
+        self.small.draw(x, 155, "방향키 선택   Enter 확인", MUTED)
 
     def draw_title(self):
         shade = (11, 18, 21)
@@ -387,8 +401,10 @@ class Application:
     def draw_buttons(self):
         for index, ((action, label), (x, y, width, height)) in enumerate(zip(self.choices(), self.buttons())):
             focused = index == self.selected
-            if self.screen == "title":
+            if self.screen in ("title", "game_over"):
                 if focused:
+                    if self.screen == "game_over":
+                        panel(x, y, width, height, (33, 41, 41))
                     panel(x, y + 8, 3, height - 16, ACCENT)
                 self.label.draw(x + 20, y + height / 2, label, LIGHT if focused else MUTED)
                 continue
@@ -396,9 +412,7 @@ class Application:
             panel(x + 1, y + 1, width - 2, height - 2, FOCUS if focused else DARK)
             if focused:
                 panel(x, y, 3, height, ACCENT)
-            centered = self.screen == "game_over"
-            self.label.draw(x + width / 2 if centered else x + 20, y + height / 2 + 1, label,
-                            LIGHT if focused else MUTED, "center" if centered else "left")
+            self.label.draw(x + 20, y + height / 2 + 1, label, LIGHT if focused else MUTED)
             if action == "brightness":
                 value = BRIGHTNESS[self.settings.brightness]
                 self.small.draw(x + width - 103, y + height / 2, value, ACCENT, "center")

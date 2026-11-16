@@ -266,6 +266,25 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertEqual(circuit.path, [0, 1, 2, 3, 4, 9, 14, 19])
         self.assertTrue(workshop.room.power)
 
+    def test_gallery_checkpoint_can_finish_after_a_guard_watches_the_player_hide(self):
+        gallery = self.gallery
+        locker = gallery.room.locker
+        gallery.permit = True
+        gallery.check = "waiting"
+        gallery.guard.delay = 0
+        gallery.guard.x, gallery.guard.y = locker.x, locker.y - 100
+        gallery.guard.direction = "up"
+        self.inspect(gallery, "wall-locker")
+        self.assertTrue(gallery.guard.known_locker)
+        self.assertTrue(gallery.reporter.hidden)
+        for _ in range(300):
+            self.app.update(.05, 0, 0)
+            self.assertEqual(self.app.screen, "play")
+            if gallery.check == "passed":
+                break
+        self.assertEqual(gallery.check, "passed")
+        self.assertFalse(gallery.guard.known_locker)
+
     def test_vault_lockbox_requires_the_badge_in_normal_play(self):
         vault = Vault(self.gallery)
         self.inspect(vault, "lockbox")

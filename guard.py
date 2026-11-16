@@ -123,10 +123,8 @@ class SightGuard:
     def notice_hiding(self, position):
         self.remember_patrol()
         self.known_locker = True
-        self.last_seen = position
-        self.state = "chase"
-        self.search_time = self.locker_stall = 0.0
-        self.path_goal = None
+        self.begin_search(position, duration=self.LOCKER_CHECK_TIME)
+        self.locker_stall = 0.0
 
     def move_to(self, goal, speed, dt):
         goal = tuple(goal)
@@ -225,11 +223,9 @@ class SightGuard:
                 self.direction = "up"
                 self.search_time += dt
                 if self.search_time >= self.LOCKER_CHECK_TIME:
-                    # Report this discovery once. The caller may ignore it in rehearsal.
                     self.known_locker = False
                     self.suspicion = 0.0
                     self.resume_route()
-                    return True
                 return False
             else:
                 self.locker_stall = 0.0 if self.moving else self.locker_stall + dt

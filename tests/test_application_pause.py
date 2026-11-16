@@ -68,3 +68,23 @@ class ApplicationPauseTests(unittest.TestCase):
         self.assertEqual(self.app.screen, "capture")
         self.key(p.SDLK_SPACE)
         self.assertEqual(self.app.screen, "game_over")
+
+    def test_failure_menu_clicks_retry_and_title_on_both_sides(self):
+        for position, button_index in ((1200, 0), (200, 1)):
+            game = self.app.game
+            game.reporter.x = position
+            game.fail("경비에게 발각됐다")
+            self.app.update(.02, 0, 0)
+            self.key(p.SDLK_SPACE)
+            self.assertEqual(self.app.screen, "game_over")
+            x, y, width, height = self.app.buttons()[button_index]
+            self.assertEqual(x < 640, position > 640)
+            self.app.handle_event(SimpleNamespace(type=p.SDL_MOUSEBUTTONDOWN, button=p.SDL_BUTTON_LEFT,
+                                                  x=x + width // 2, y=719 - y - height // 2))
+            if button_index == 0:
+                self.assertEqual(self.app.screen, "play")
+                self.assertIs(self.app.game, game)
+                self.assertFalse(game.caught)
+            else:
+                self.assertEqual(self.app.screen, "title")
+                self.assertIsNone(self.app.game)
