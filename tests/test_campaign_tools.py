@@ -178,33 +178,33 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertTrue(vault.known)
         self.assertIn("vault-seal", vault.journal.entries)
 
-    def test_gallery_requires_two_clues_and_the_matching_rubbing(self):
+    def test_gallery_requires_two_clues_and_the_three_matching_rings(self):
         gallery = self.gallery
         self.inspect(gallery, "shipment-ledger")
-        for key in (p.SDLK_3, p.SDLK_SPACE, p.SDLK_e):
+        for key in (p.SDLK_s, p.SDLK_s, p.SDLK_d, p.SDLK_s, p.SDLK_s, p.SDLK_s,
+                    p.SDLK_d, p.SDLK_s, p.SDLK_s, p.SDLK_s, p.SDLK_e):
             self.key(key)
         self.assertFalse(gallery.solved)
-        self.assertEqual(gallery.rubbing.stroke, 0)
+        self.assertEqual(tuple(n % 6 for n in gallery.dial.offsets), (5, 3, 2))
+        self.assertFalse(gallery.dial.ready)
         gallery.close_panels()
         self.inspect(gallery, "shift-log")
         self.assertNotIn("gallery-shift", gallery.journal.entries)
         self.key(p.SDLK_r)
         self.assertIn("gallery-shift", gallery.journal.entries)
         gallery.close_panels()
-        for name in ("shift-log", "door-log"):
-            self.inspect(gallery, name)
-            gallery.close_panels()
+        self.inspect(gallery, "door-log")
+        gallery.close_panels()
         self.inspect(gallery, "shipment-ledger")
-        self.key(p.SDLK_2)
-        for _ in range(4):
-            self.key(p.SDLK_SPACE)
-        self.assertEqual(gallery.rubbing.stroke, 0)
+        self.assertTrue(gallery.dial.ready)
+        self.key(p.SDLK_a)
+        self.key(p.SDLK_a)
+        self.key(p.SDLK_w)
+        self.assertEqual(tuple(n % 6 for n in gallery.dial.offsets), (0, 2, 2))
+        self.key(p.SDLK_e)
         self.assertFalse(gallery.targets["star-drawer"].enabled)
-        self.key(p.SDLK_3)
-        for _ in range(4):
-            self.key(p.SDLK_SPACE)
-        self.assertTrue(gallery.rubbing.ready)
-        self.assertFalse(gallery.solved)
+        self.key(p.SDLK_s)
+        self.assertTrue(gallery.dial.ready)
         self.key(p.SDLK_e)
         self.assertTrue(gallery.solved)
         self.assertTrue(gallery.targets["star-drawer"].enabled)

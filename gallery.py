@@ -1,7 +1,7 @@
 """The surveillance gallery links the records puzzle to the escape route."""
 import pico2d as p
 
-from seal_rubbing import SealRubbing
+from seal_dial import SealDial
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
@@ -12,8 +12,8 @@ from ui import LIGHT, MUTED, frame, panel
 LABELS = {
     "shift-log": ("서쪽 서가", "교대 메모 읽기"),
     "door-log": ("중앙 서가", "문 개폐 기록 읽기"),
-    "seal-copy": ("동쪽 서가", "봉인 사본 확인"),
-    "shipment-ledger": ("야간 반출 장부", "도장 탁본하기"),
+    "seal-copy": ("동쪽 서가", "판독기 사용 메모 읽기"),
+    "shipment-ledger": ("야간 반출 장부", "인장 판독기 조작"),
     "star-drawer": ("별 표식 서랍", "서랍 조사"),
     "supplies": ("입구 보급함", "보급함 열기"),
     "gallery-map": ("입구 보관함", "도면 조사"),
@@ -31,7 +31,7 @@ class Gallery(CampaignRoom):
 
     def __init__(self, previous):
         super().__init__(previous, Archive("gallery"), Campaign())
-        self.rubbing = SealRubbing()
+        self.dial = SealDial()
         self.solved = self.permit = False
         self.supplies_taken = False
         self.bell_wait = 0
@@ -63,8 +63,8 @@ class Gallery(CampaignRoom):
         if self.room.north_gate_open:
             return "북문으로 기밀문서고 진입"
         if not self.solved:
-            found = len(self.rubbing.found)
-            return "야간 장부에서 반출 도장 탁본" if found == 2 else f"교대 메모와 문 개폐 기록 조사  {found} / 2"
+            found = len(self.dial.found)
+            return "장부 옆 인장 판독기 맞추기" if found == 2 else f"교대 메모와 문 개폐 기록 조사  {found} / 2"
         if not self.permit:
             return "별 표식 서랍에서 승인서 회수"
         return "북문에 승인서 제시"
@@ -88,19 +88,20 @@ class Gallery(CampaignRoom):
         elif name == "shift-log":
             self.read_by_light("경비 교대 메모", self.read_shift_log)
         elif name == "door-log":
-            self.rubbing.found.add(1)
-            lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "수레가 지나간 문은 북문이다.")
+            self.dial.found.add(1)
+            lines = ("교대 뒤 수레가 지난 곳은 북문뿐이었다.", "북문 통과 인장은 안쪽 원판의 종 표식을 사용한다.")
             self.record("gallery-doors", "문 개폐 기록", lines)
             self.read("문 개폐 기록", *lines)
         elif name == "seal-copy":
-            lines = ("도장 잉크가 지워져도 눌린 자국은 남는다.", "장부 위에 얇은 종이를 대고 연필 옆면으로 문지르면 원래 도장이 드러난다.")
-            self.record("gallery-seal", "봉인 사본", lines)
-            self.read("봉인 사본", *lines)
+            lines = ("판독기의 바깥 원판을 돌리면 가운데 원판이 한 칸 반대로 따라 돈다.",
+                     "바깥쪽부터 맞추면 이미 맞춘 기호를 다시 돌릴 일이 없다.")
+            self.record("gallery-seal", "판독기 사용 메모", lines)
+            self.read("판독기 사용 메모", *lines)
         elif name == "shipment-ledger":
             if self.solved:
-                self.read("야간 반출 장부", "별 모양 반출 도장을 확인했다. 동쪽의 별 표식 서랍을 조사하자.")
+                self.read("야간 반출 장부", "판독기 안쪽에서 별 표식을 확인했다. 동쪽의 별 표식 서랍을 조사하자.")
             else:
-                self.open_special("ledger", "")
+                self.open_special("seal-dial", "")
         elif name == "star-drawer":
             if self.permit:
                 self.record("gallery-extra", "별 표식 봉투의 사본",
@@ -145,8 +146,9 @@ class Gallery(CampaignRoom):
                 self.read("동쪽 비상문", "잠겨 있다. 비상열쇠가 필요하다.")
 
     def read_shift_log(self):
-        self.rubbing.found.add(0)
-        lines = ("교대 직후 수레 한 대가 무단 통과했다.", "장부에서 교대 후에 작성된 기록을 확인하자.")
+        self.dial.found.add(0)
+        lines = ("교대 직후 수레를 내보낸 담당자가 이 메모를 남겼다.",
+                 "오늘 인장의 바깥 원판은 달, 가운데 원판은 열쇠로 맞춘다.")
         self.record("gallery-shift", "교대 메모", lines)
         self.read("교대 메모", *lines)
 
@@ -166,6 +168,12 @@ class Gallery(CampaignRoom):
                 self.finish_ending()
             return
         self.bell_wait = max(0, self.bell_wait - dt)
+        if self.special == "seal-dial":
+            self.dial.update(dt)
+            if self.dial.opening == self.dial.OPEN_DURATION:
+                self.special = None
+                self.read("판독기 안쪽의 기록", "원판이 맞물리며 작은 뚜껑이 열렸다.",
+                          "안쪽 기록에 찍힌 표식은 별. 동쪽의 별 표식 서랍을 조사하자.")
         super().update(dt, horizontal, vertical)
 
     def finish_ending(self):
@@ -173,45 +181,33 @@ class Gallery(CampaignRoom):
         self.ending_scene = None
         self.complete_time = 0.9
 
-    def rubbing_x(self):
-        return 24 if self.reporter.x > 835 else 1256 - self.rubbing.SIZE
-
-    def close_panels(self):
-        super().close_panels()
-        self.rubbing.cancel_drag()
-
-    def handle_key(self, key):
-        if self.special == "ledger" and key in (p.SDLK_ESCAPE, p.SDLK_j):
-            self.rubbing.cancel_drag()
-        return super().handle_key(key)
+    def dial_x(self):
+        return 24 if self.reporter.x > 835 else 1256 - self.dial.WIDTH
 
     def special_key(self, key):
-        if self.special == "ledger":
+        if self.special == "seal-dial" and not self.solved:
             if key == p.SDLK_e:
-                self.finish_rubbing()
+                if self.dial.submit():
+                    self.reveal_drawer()
             else:
-                self.rubbing.key(key)
+                self.dial.key(key)
 
-    def finish_rubbing(self):
-        if not self.rubbing.ready:
-            return
-        self.rubbing.cancel_drag()
+    def reveal_drawer(self):
         self.solved = True
         self.targets["star-drawer"].enabled = True
-        self.special = None
-        self.record("gallery-deduction", "별 도장 반출 기록", ("교대 후 북문을 지난 수레에 별 도장이 찍혀 있었다.",))
-        self.read("별 도장 반출 기록", "탁본에서 별 도장을 확인했다.",
-                  "동쪽의 별 표식 서랍에서 북문 승인서를 찾자.")
+        self.dial.opening = 0.0
+        self.record("gallery-deduction", "별 표식 반출 기록",
+                    ("판독기 안에서 교대 후 북문을 지난 수레의 기록을 찾아냈다.", "찾을 서랍에는 별이 새겨져 있다."))
 
     def handle_pointer(self, event):
         if self.handle_bag_click(event):
             return
-        if self.special == "ledger" and self.rubbing.pointer(event, self.rubbing_x()):
-            self.finish_rubbing()
+        if self.special == "seal-dial" and not self.solved and self.dial.pointer(event, self.dial_x()):
+            self.reveal_drawer()
 
     def draw_modal(self):
-        if self.special == "ledger":
-            self.rubbing.draw(self.ui, self.rubbing_x())
+        if self.special == "seal-dial":
+            self.dial.draw(self.ui, self.dial_x())
             return True
         return super().draw_modal()
 
@@ -236,7 +232,7 @@ class Gallery(CampaignRoom):
         return labels
 
     def map_hints(self):
-        return {"shift-log": "서가에 붙은 메모"} if 0 not in self.rubbing.found else {}
+        return {"shift-log": "서가에 붙은 메모"} if 0 not in self.dial.found else {}
 
     def bonus_records(self):
         return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
