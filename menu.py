@@ -282,9 +282,6 @@ class Application:
         elif destination == "gallery-return":
             self.gallery.come_back()
             self.game = self.gallery
-        elif destination == "vault-return":
-            self.vault.reenter()
-            self.game = self.vault
         self.game.rehearsal = rehearsal
         self.game.selected_slot = selected_slot
         self.game.boost = boost

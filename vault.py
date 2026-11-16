@@ -22,6 +22,7 @@ LABELS = {
 
 
 class Vault(CampaignRoom):
+    north_destination = None
     return_destination = "gallery-return"
     SAFE_OPEN_DURATION = .62
     ALARM_BADGE_X = 384

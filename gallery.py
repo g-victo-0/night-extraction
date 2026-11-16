@@ -28,6 +28,7 @@ LABELS = {
 
 
 class Gallery(CampaignRoom):
+    north_destination = "vault"
     return_destination = "restoration-return"
 
     def __init__(self, previous):
@@ -72,6 +73,8 @@ class Gallery(CampaignRoom):
             if not self.campaign.key_hint:
                 return "문서고 근무일지 확인"
             return "동쪽 비상문으로 탈출" if self.campaign.key else "중앙 서가 하단에서 비상열쇠 찾기"
+        if self.room.north_gate_open:
+            return "북문으로 기밀문서고 진입"
         if not self.solved:
             found = len(self.ledger_paper.found)
             return "야간 장부 조립하기" if found == 4 else f"반출 장부 조각 모으기  {found} / 4"
@@ -82,8 +85,6 @@ class Gallery(CampaignRoom):
 
     def interaction_text(self, item):
         if item.name == "north-door":
-            if self.returning:
-                return "기밀문서고", "문서고로 돌아가기"
             if self.rehearsal or self.check == "passed":
                 return "북문", "문서고 진입"
             if self.check == "waiting":
@@ -173,14 +174,12 @@ class Gallery(CampaignRoom):
             self.bell_sound.play()
 
     def checkpoint(self):
-        if self.returning:
-            self.complete("vault-return")
-        elif self.rehearsal:
-            self.complete("vault")
+        if self.rehearsal:
+            self.complete(self.north_destination)
         elif not self.permit:
             self.read("북문 검문기", "기밀문서고 출입 승인서가 필요하다.")
         elif self.check == "passed":
-            self.complete("vault")
+            self.complete(self.north_destination)
         elif self.check == "waiting":
             self.notify("오른쪽 사물함에 숨고 경비가 지나갈 때까지 기다리자.")
         else:

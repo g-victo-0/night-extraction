@@ -55,6 +55,57 @@ class CampaignToolsTests(unittest.TestCase):
             self.assertIsInstance(self.app.game, room_type)
             self.assertEqual(self.app.game.toast_time, 0)
 
+    def test_open_north_gates_allow_walk_through_when_revisited(self):
+        archive = self.app.game = self.app.archive = Game()
+        self.app.gallery = None
+        archive.progress.north_code_found = True
+        for room_type in (Restoration, Gallery, Vault):
+            previous = self.app.game
+            if isinstance(previous, Restoration):
+                previous.progress.guard_badge = True
+                previous.room.power = False
+            elif isinstance(previous, Gallery):
+                previous.permit = True
+                previous.check = "passed"
+            self.press_north(previous)
+            self.app.update(FORWARD_DURATION, 0, 0)
+            self.assertIsInstance(self.app.game, room_type)
+        vault = self.app.game
+        gallery, restoration = self.app.gallery, self.app.restoration
+        for previous in (gallery, restoration, archive):
+            room = self.app.game
+            passage = room.room.south_passage
+            room.reporter.x, room.reporter.y = passage.x, passage.y + 12
+            for _ in range(10):
+                self.app.update(.05, 0, -1)
+                if self.app.game is previous:
+                    break
+            self.assertIs(self.app.game, previous)
+            self.app.update(.05, 0, 0)
+            self.assertIs(self.app.game, previous)
+            self.assertTrue(previous.room.north_gate_open)
+        for before, after in ((archive, restoration), (restoration, gallery), (gallery, vault)):
+            door = before.room.north_door
+            before.reporter.x, before.reporter.y = door.x, door.y - 37
+            before.reporter.direction = "up"
+            self.assertIsNone(before.room.interaction(before.reporter))
+            for _ in range(6):
+                self.app.update(.05, 0, 1)
+                if self.app.game is after:
+                    break
+            self.assertIs(self.app.game, after)
+
+    def test_walking_to_a_closed_north_gate_does_not_unlock_it(self):
+        archive = self.app.game = self.app.archive = Game()
+        archive.progress.north_code_found = True
+        gate = archive.room.north_door
+        archive.reporter.x, archive.reporter.y = gate.x, gate.y - 37
+        for _ in range(6):
+            self.app.update(.05, 0, 1)
+        self.assertIs(self.app.game, archive)
+        self.assertFalse(archive.stage_complete)
+        self.assertFalse(archive.room.north_gate_open)
+
     def press_north(self, game):
         item = game.room.north_door
         game.reporter.x, game.reporter.y = item.x, item.y - 37

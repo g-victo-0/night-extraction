@@ -74,6 +74,7 @@ class Workshop(Archive):
 
 
 class Restoration(Game):
+    north_destination = "gallery"
     return_destination = "archive-return"
 
     def __init__(self, previous):
@@ -119,7 +120,7 @@ class Restoration(Game):
         self.notify("복원실 입구로 돌아왔다. 조사한 내용은 남아 있다.")
 
     def objective(self):
-        if self.rehearsal:
+        if self.room.north_gate_open or self.rehearsal:
             return "북문으로 감시회랑 진입"
         if not self.switch_known:
             return "입구 정비 문서 조사"
@@ -208,7 +209,7 @@ class Restoration(Game):
             self.hide_in_locker()
         elif item.name == "north-door":
             if self.rehearsal or (self.badge and not self.room.power):
-                self.complete("gallery")
+                self.complete(self.north_destination)
             else:
                 self.read("감시회랑 북문", "완성한 경비 출입증이 필요하다." if not self.badge else
                           "함정 전원을 차단한 상태에서 진입해야 한다.")

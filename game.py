@@ -16,7 +16,7 @@ from ui import Interface, frame, panel
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
 BACKTRACK_DURATION = .25
-FORWARD_DESTINATIONS = ("restoration", "gallery", "vault", "vault-return")
+FORWARD_DESTINATIONS = ("restoration", "gallery", "vault")
 DOOR_OPEN_DURATION = .52
 FORWARD_DURATION = .66
 
@@ -28,6 +28,7 @@ class RunStats:
 
 
 class Game:
+    north_destination = "restoration"
     return_destination = None
 
     def __init__(self, seed=None, room=None):
@@ -128,7 +129,7 @@ class Game:
             self.read("잠긴 남문", "자정에 잠긴 문이다. 북쪽 복원실로 갈 길을 찾아야 한다.")
         elif item.name == "north-door":
             if self.rehearsal or self.progress.north_code_found:
-                self.complete("restoration")
+                self.complete(self.north_destination)
             else:
                 self.read("잠긴 북문", "복원실로 이어지는 문이다. 승인번호가 필요하다.",
                           "열람대의 관리 문서에서 개방표의 행방을 찾아보자.")
@@ -237,8 +238,8 @@ class Game:
     def complete(self, destination):
         self.stage_complete = True
         self.next_room = destination
-        self.complete_time = (DOOR_OPEN_DURATION if destination in FORWARD_DESTINATIONS
-                              and self.room.north_door.open_amount >= 1 else 0.0)
+        self.complete_time = (FORWARD_DURATION if destination in FORWARD_DESTINATIONS
+                              and self.room.north_gate_open else 0.0)
         self.reporter.stop()
         self.uv_on = False
 
@@ -351,7 +352,7 @@ class Game:
         return True
 
     def objective(self):
-        if self.rehearsal:
+        if self.room.north_gate_open or self.rehearsal:
             return "북문으로 복원실 진입"
         if self.progress.north_code_found:
             return "북문에서 개방표 제시"
@@ -383,7 +384,11 @@ class Game:
         if not self.modal_open and not self.reporter.hidden:
             start = self.reporter.x, self.reporter.y
             self.reporter.update(dt, horizontal, vertical, self.room)
-            if self.return_destination and self.room.crossed_south_passage(start, (self.reporter.x, self.reporter.y)):
+            end = self.reporter.x, self.reporter.y
+            if self.north_destination and self.room.crossed_north_gate(start, end):
+                self.complete(self.north_destination)
+                return
+            if self.return_destination and self.room.crossed_south_passage(start, end):
                 self.complete(self.return_destination)
                 return
         if self.update_guards(dt):

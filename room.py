@@ -121,11 +121,18 @@ class Archive:
     def scene_items(self):
         return [self.north_door, self.locker, *self.furniture, *self.stations]
 
+    @property
+    def north_gate_open(self):
+        door = self.north_door
+        return isinstance(door, SlidingGate) and door.open_amount >= 1
+
     def interaction(self, player):
         if self.blocks(player.x, player.y):
             return None
         for item in self.targets:
             if getattr(item, "enabled", True) is False:
+                continue
+            if item is self.north_door and self.north_gate_open:
                 continue
             facing = getattr(item, "facing", "up")
             if player.direction != facing:
@@ -195,6 +202,18 @@ class Archive:
         x, y = start
         dx, dy = end[0] - x, end[1] - y
         return not any(feet_cross(x, y, dx, dy, rect) for rect in self.obstacles)
+
+    def crossed_north_gate(self, start, end):
+        if not self.north_gate_open:
+            return False
+        gate = self.north_door
+        # Leave space before the collision boundary for a full movement step.
+        threshold = min(gate.y - 20, self.bounds[3] - FOOT_HALF_DEPTH - 17)
+        if not start[1] <= threshold < end[1]:
+            return False
+        fraction = (threshold - start[1]) / (end[1] - start[1])
+        crossing_x = start[0] + (end[0] - start[0]) * fraction
+        return abs(crossing_x - gate.x) <= gate.width / 2 - FOOT_HALF_WIDTH
 
     def crossed_south_passage(self, start, end):
         passage = self.south_passage
