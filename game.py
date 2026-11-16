@@ -4,7 +4,8 @@ import pico2d
 
 from archive_story import (ArchiveProgress, Journal, MAP_NOTE, CATALOGUE, UV_CLUE,
                            NORTH_PASS)
-from ledger_case import LedgerCase, SOURCE_NAMES
+from ledger_case import LedgerCase
+from paper_puzzle import PaperPiece, PaperPuzzle
 from effects import uv_beam
 from guard import SightGuard
 from player import Reporter
@@ -33,18 +34,20 @@ class Game:
         self.run_stats = RunStats()
         self.progress = ArchiveProgress()
         self.case = LedgerCase(seed)
-        self.sources_seen = set()
-        self.bank_uv_recorded = False
-        self.book_view = "shelf"
-        self.selected_transfer = self.selected_reason = 0
+        transfer = self.case.records[self.case.anomalies()[0]]
+        self.archive_paper = PaperPuzzle("찢어진 송금 전표", (
+            PaperPiece("송금 전표", transfer.reference, "남동쪽 자료철"),
+            PaperPiece("신청 거래처", transfer.vendor, "북서쪽 정리표"),
+            PaperPiece("실수취 계좌", transfer.actual, "자료철에 UV"),
+            PaperPiece("정정 승인", "승인 전 송금", "열람대 UV 메모"),
+        ), (2, 0, 3, 1))
         self.noise_time = self.boost = 0.0
         self.journal = Journal()
         self.ui = Interface()
         self.reading = None
         self.reading_kind = None
         self.map_open = self.journal_open = self.bag_open = self.puzzle_open = False
-        self.journal_index = self.selected_book = self.selected_slot = 0
-        self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
+        self.journal_index = self.selected_slot = 0
         self.uv_on = False
         self.rehearsal = False
         self.caught = self.stage_complete = False
@@ -80,6 +83,7 @@ class Game:
 
     def reveal_uv(self):
         self.progress.uv_clue_read = True
+        self.archive_paper.found.add(3)
         self.record("uv-clue", "제보자의 UV 메모", UV_CLUE)
         self.read("제보자의 UV 메모", *UV_CLUE, kind="uv-revealed")
 
@@ -90,17 +94,14 @@ class Game:
         if self.selected_slot != 0 or not self.progress.uv_owned:
             self.notify("Tab 가방에서 1번 UV를 선택하자." if self.progress.uv_owned
                         else "북동쪽 책장에서 UV 키트를 먼저 찾자.")
-            if self.puzzle_open:
-                self.puzzle_message = self.toast
             return
         self.uv_on = not self.uv_on
         if self.uv_on and self.reading_kind in ("uv-note", "uv-revealed"):
             self.reveal_uv()
-        elif self.puzzle_open and self.book_view == "document" and self.selected_book == 3:
-            if self.uv_on:
-                self.observe_bank()
+        elif self.puzzle_open and self.uv_on:
+            self.reveal_transfer_piece()
         elif not self.reading:
-            self.notify("UV 켜짐 · 메모와 은행 사본의 여백을 비춰 보자." if self.uv_on else "UV 꺼짐")
+            self.notify("UV 켜짐 · 열람대 메모와 자료철을 비춰 보자." if self.uv_on else "UV 꺼짐")
 
     def hide_in_locker(self):
         position = (self.reporter.x, self.reporter.y)
@@ -173,12 +174,18 @@ class Game:
                 self.read("수취 계좌의 실소유자", *self.case.ownership_note(), "보조 기록 1 / 3 확보")
             else:
                 self.progress.catalogue_read = True
+                self.archive_paper.found.add(1)
                 self.record("catalogue", "서류 보관 안내", CATALOGUE)
                 self.read("서류 보관 안내", *CATALOGUE, "정리표 뒤쪽에 계좌 실소유자 사본이 덧대어져 있다.")
         elif item.name == "southeast-books":
+            if self.progress.north_code_found:
+                self.read("복원한 송금 전표", *self.case.conclusion(self.case.anomalies()[0]))
+                return
+            self.archive_paper.found.add(0)
             self.puzzle_open = True
             self.reporter.stop()
-            self.puzzle_message = "같은 거래의 기록을 대조해 조작된 전표와 근거를 찾자."
+            if self.uv_on:
+                self.reveal_transfer_piece()
         else:
             self.room.searched_shelves.add(item.name)
             if self.room.map_collected:
@@ -189,76 +196,38 @@ class Game:
                 result = "이 많은 책을 무작정 뒤질 수는 없겠다."
             self.read("책장 조사", "오래된 장부와 먼지 쌓인 책이 빼곡하다.", result)
 
-    def observe_bank(self):
-        self.bank_uv_recorded = True
-        self.record("source-3", "은행 사본 · UV 판독", self.case.source_note(3, True))
-        self.puzzle_message = "여백의 실제 수취계좌를 수첩에 기록했다."
+    def reveal_transfer_piece(self):
+        if 2 not in self.archive_paper.found:
+            self.archive_paper.found.add(2)
+            transfer = self.case.records[self.case.anomalies()[0]]
+            self.record("source-3", "은행 사본 · UV 판독",
+                        ("찢긴 사본에서 실제 수취 계좌가 드러났다.", f"수취 계좌 {transfer.actual}"))
 
-    def open_book(self):
-        self.book_view = "document"
-        self.sources_seen.add(self.selected_book)
-        self.record(f"source-{self.selected_book}", SOURCE_NAMES[self.selected_book],
-                    self.case.source_note(self.selected_book, self.bank_uv_recorded))
-        self.puzzle_message = "자료는 전표 번호와 업체 이름으로 연결된다."
-        if self.selected_book == 3 and self.uv_on:
-            self.observe_bank()
-
-    def submit_deduction(self):
-        if len(self.sources_seen) < 4 or not self.bank_uv_recorded:
-            self.puzzle_message = "자료 네 철과 은행 사본의 UV 여백을 증빙으로 남기자."
-            return
-        if not self.case.adjudicate(self.selected_transfer, self.selected_reason):
-            self.puzzle_message = "이 거래의 문제를 설명할 근거가 맞지 않는다. 자료를 다시 대조하자."
+    def finish_archive_paper(self):
+        if not (self.puzzle_open and self.archive_paper.solved):
             return
         self.progress.north_code_found = True
         self.room.searched_shelves.add("southeast-books")
-        self.record("deduction", "취재 판단 · 미승인 계좌 송금", self.case.conclusion(self.selected_transfer))
+        self.record("deduction", "복원한 송금 전표", self.case.conclusion(self.case.anomalies()[0]))
         self.record("north-pass", "제보자의 북문 개방표 · 0719", NORTH_PASS)
         self.puzzle_open = False
         self.read("제보자의 봉투", *NORTH_PASS, kind="permit")
 
     def handle_puzzle_key(self, key):
-        previous = (self.selected_transfer, self.selected_reason)
         if key == pico2d.SDLK_ESCAPE:
             self.puzzle_open = False
-        elif key == pico2d.SDLK_SPACE:
-            self.book_view = "document" if self.book_view == "deduction" else "deduction"
-            if self.book_view == "document":
-                self.open_book()
-        elif self.book_view == "deduction":
-            if key in (pico2d.SDLK_UP, pico2d.SDLK_w):
-                self.selected_transfer = (self.selected_transfer - 1) % 3
-            elif key in (pico2d.SDLK_DOWN, pico2d.SDLK_s):
-                self.selected_transfer = (self.selected_transfer + 1) % 3
-            elif key in (pico2d.SDLK_LEFT, pico2d.SDLK_a):
-                self.selected_reason = (self.selected_reason - 1) % len(self.case.reasons)
-            elif key in (pico2d.SDLK_RIGHT, pico2d.SDLK_d):
-                self.selected_reason = (self.selected_reason + 1) % len(self.case.reasons)
-            elif pico2d.SDLK_1 <= key <= pico2d.SDLK_3:
-                self.selected_transfer = key - pico2d.SDLK_1
-            elif key == pico2d.SDLK_e:
-                self.submit_deduction()
+            self.archive_paper.cancel_pick()
+        elif key == pico2d.SDLK_r:
+            self.use_item()
         else:
-            if key in (pico2d.SDLK_LEFT, pico2d.SDLK_a):
-                self.selected_book = (self.selected_book - 1) % 4
-                if self.book_view == "document": self.open_book()
-            elif key in (pico2d.SDLK_RIGHT, pico2d.SDLK_d):
-                self.selected_book = (self.selected_book + 1) % 4
-                if self.book_view == "document": self.open_book()
-            elif pico2d.SDLK_1 <= key <= pico2d.SDLK_4:
-                self.selected_book = key - pico2d.SDLK_1
-                if self.book_view == "document": self.open_book()
-            elif key == pico2d.SDLK_e:
-                self.open_book()
-            elif key == pico2d.SDLK_r and self.book_view == "document" and self.selected_book == 3:
-                self.use_item()
-        if previous != (self.selected_transfer, self.selected_reason):
-            self.puzzle_message = "선택한 전표와 근거를 E로 제출한다."
+            self.archive_paper.key(key)
+            self.finish_archive_paper()
         return True
 
     def close_panels(self):
         self.reading = self.reading_kind = None
         self.map_open = self.journal_open = self.bag_open = self.puzzle_open = False
+        self.archive_paper.cancel_pick()
         self.focus_name, self.focus_time = None, 0.0
 
     def complete(self, destination):
@@ -310,7 +279,8 @@ class Game:
             return key != pico2d.SDLK_ESCAPE
         if key == pico2d.SDLK_j:
             self.journal_open = not self.journal_open
-            self.bag_open = self.map_open = False
+            self.bag_open = self.map_open = self.puzzle_open = False
+            self.archive_paper.cancel_pick()
             self.reporter.stop()
             return True
         if self.journal_open:
@@ -323,7 +293,8 @@ class Game:
             return True
         if key == pico2d.SDLK_TAB:
             self.bag_open = not self.bag_open
-            self.map_open = False
+            self.map_open = self.puzzle_open = False
+            self.archive_paper.cancel_pick()
             self.reporter.stop()
             return True
         if self.bag_open:
@@ -374,10 +345,10 @@ class Game:
             return "북문으로 복원실 진입"
         if self.progress.north_code_found:
             return "북문에서 개방표 제시"
-        if self.progress.catalogue_read and self.progress.uv_clue_read:
-            return "남동쪽 자료철에서 송금 대조"
         if self.progress.uv_clue_read:
-            return "서류와 은행 실계좌 대조"
+            if not self.progress.catalogue_read:
+                return "북서쪽 정리표에서 전표 조각 찾기"
+            return "남동쪽 자료철에서 송금 전표 복원"
         if self.progress.uv_owned:
             return "열람대 제보 메모에 UV 사용"
         if self.room.map_collected:
@@ -436,7 +407,9 @@ class Game:
         return False
 
     def handle_pointer(self, event):
-        pass
+        if self.puzzle_open:
+            self.archive_paper.pointer(event, self.reporter.x)
+            self.finish_archive_paper()
 
     def draw_map(self):
         frame(208, 75, 864, 570)
@@ -469,7 +442,7 @@ class Game:
         if item.name == "reading-table":
             return names[item.name], "제보 메모 보기" if self.progress.uv_owned and self.room.map_clue_found else "글 자세히 보기"
         if item.name == "southeast-books":
-            return names[item.name], "자료 대조하기"
+            return names[item.name], "전표 복원하기"
         title = names[item.name]
         if item.name == self.room.map_shelf and self.room.map_collected:
             title = "책장 · 지도 발견"
@@ -528,9 +501,13 @@ class Game:
             self.ui.document(title, lines, self.reporter.x, kind=self.reading_kind)
             return
         if self.puzzle_open:
-            self.ui.book_puzzle(self.case, self.book_view, self.selected_book, self.selected_transfer,
-                                self.selected_reason, self.puzzle_message, self.reporter.x,
-                                self.sources_seen, self.bank_uv_recorded, self.uv_on)
+            if 2 not in self.archive_paper.found:
+                hint = "1번 UV 키트를 장착한 뒤 R로 자료철을 비춘다."
+            elif len(self.archive_paper.found) < 4:
+                hint = "빈칸에 적힌 조사 지점에 조각이 남아 있다."
+            else:
+                hint = "종잇조각 네 개를 오른쪽 틀에 맞춘다."
+            self.archive_paper.draw(self.ui, self.reporter.x, hint=hint)
             return
         self.ui.room_heading(self.room.map_collected, self.room.name)
         self.ui.objective(self.objective())

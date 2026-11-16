@@ -5,7 +5,6 @@ from unittest.mock import patch
 import pico2d
 
 from game import Game
-from ledger_case import SOURCE_NAMES
 
 
 class ArchiveProgressTests(unittest.TestCase):
@@ -48,38 +47,40 @@ class ArchiveProgressTests(unittest.TestCase):
         self.interact(835, 409)
         self.assertEqual(self.game.reading_kind, "uv-revealed")
 
-    def test_books_are_readable_before_hint_and_claim_needs_real_evidence(self):
+    def test_archive_pieces_require_investigation_and_uv(self):
         self.interact(1240, 254)
-        self.assertTrue(self.game.puzzle_open)
-        for index in range(4):
-            self.game.handle_key(pico2d.SDLK_1 + index)
-            self.game.handle_key(pico2d.SDLK_e)
-            self.assertEqual(self.game.book_view, "document")
-            self.assertIn(index, self.game.sources_seen)
-            self.assertIn(f"source-{index}", self.game.journal.entries)
-        self.game.selected_transfer = self.game.case.anomalies()[0]
-        self.game.selected_reason = next(i for i, r in enumerate(self.game.case.reasons) if r[0] == "approval")
-        self.game.handle_key(pico2d.SDLK_SPACE)
-        self.game.handle_key(pico2d.SDLK_e)
-        self.assertFalse(self.game.progress.north_code_found)
-        self.game.progress.uv_owned = True
-        self.game.handle_key(pico2d.SDLK_SPACE)
-        self.game.handle_key(pico2d.SDLK_4)
+        paper = self.game.archive_paper
+        self.assertEqual(paper.found, {0})
         self.game.handle_key(pico2d.SDLK_r)
-        self.assertTrue(self.game.bank_uv_recorded)
-        self.game.handle_key(pico2d.SDLK_SPACE)
-        self.game.handle_key(pico2d.SDLK_e)
+        self.assertEqual(paper.found, {0})
+        self.close()
+        self.interact(430, 569)
+        self.close()
+        self.game.progress.uv_owned = True
+        self.game.reveal_uv()
+        self.close()
+        self.interact(1240, 254)
+        self.game.handle_key(pico2d.SDLK_r)
+        self.assertEqual(paper.found, {0, 1, 2, 3})
+        for index in range(4):
+            piece_button = pico2d.SDLK_1 + paper.tray_order.index(index)
+            self.game.handle_key(piece_button)
+            self.game.handle_key(pico2d.SDLK_RIGHT if index % 2 else pico2d.SDLK_LEFT)
+            self.game.handle_key(pico2d.SDLK_DOWN if index // 2 else pico2d.SDLK_UP)
+            self.game.handle_key(pico2d.SDLK_SPACE)
         self.assertTrue(self.game.progress.north_code_found)
         self.assertFalse(self.game.puzzle_open)
         self.assertIn("deduction", self.game.journal.entries)
         self.assertIn("north-pass", self.game.journal.entries)
 
-    def test_correct_transaction_with_wrong_explanation_is_not_accepted(self):
-        self.game.sources_seen = {0, 1, 2, 3}
-        self.game.bank_uv_recorded = True
-        self.game.selected_transfer = self.game.case.anomalies()[0]
-        self.game.selected_reason = next(i for i, r in enumerate(self.game.case.reasons) if r[0] != "approval")
-        self.game.submit_deduction()
+    def test_swapped_fragments_do_not_open_the_north_gate(self):
+        self.interact(1240, 254)
+        paper = self.game.archive_paper
+        paper.found.update(range(4))
+        for slot, piece in enumerate((1, 0, 2, 3)):
+            paper.held = piece
+            paper.place(slot)
+        self.game.finish_archive_paper()
         self.assertFalse(self.game.progress.north_code_found)
         self.assertNotIn("deduction", self.game.journal.entries)
 
@@ -101,17 +102,18 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertFalse(self.game.guard.full_duty)
         self.assertGreater(self.game.guard.y, 650)
 
-    def test_retry_keeps_case_and_selected_paper_trail(self):
-        seed = self.game.case.seed
+    def test_retry_keeps_found_and_placed_fragments(self):
+        paper = self.game.archive_paper
+        self.interact(1240, 254)
         self.game.progress.uv_owned = True
-        self.game.puzzle_open = True
-        self.game.selected_book = 3
-        self.game.open_book()
-        self.game.observe_bank()
+        self.game.handle_key(pico2d.SDLK_r)
+        paper.held = 0
+        paper.place(0)
+        paper.held = 2
         self.game.retry()
-        self.assertEqual(self.game.case.seed, seed)
-        self.assertEqual(self.game.selected_book, 3)
-        self.assertTrue(self.game.bank_uv_recorded)
+        self.assertEqual(paper.found, {0, 2})
+        self.assertEqual(paper.slots[0], 0)
+        self.assertIsNone(paper.held)
         self.assertIn("source-3", self.game.journal.entries)
 
     def test_door_needs_pass_and_bonus_is_optional(self):

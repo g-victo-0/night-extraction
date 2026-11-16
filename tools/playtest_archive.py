@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -77,6 +78,16 @@ class Replay:
     def press(self, key):
         assert self.game.handle_key(key)
         self.step()
+
+    def drag(self, source, target):
+        def send(event_type, box):
+            x, y, width, height = box
+            self.game.handle_pointer(SimpleNamespace(type=event_type, button=p.SDL_BUTTON_LEFT,
+                                                     x=int(x + width / 2), y=719 - int(y + height / 2)))
+            self.step()
+        send(p.SDL_MOUSEBUTTONDOWN, source)
+        send(p.SDL_MOUSEMOTION, target)
+        send(p.SDL_MOUSEBUTTONUP, target)
 
     def snap(self, name):
         Image.frombytes("RGB", (1280, 720), self.pixels()).save(self.output / f"{name}.png")
@@ -145,31 +156,21 @@ class Replay:
         assert self.game.progress.uv_clue_read
         self.press(p.SDLK_ESCAPE)
         self.press(p.SDLK_r)
-        self.investigate((1240, 254)); self.snap("13-books")
-        for source in range(4):
-            self.press(p.SDLK_1 + source); self.press(p.SDLK_e)
-            self.hold(1.5)
-            self.snap(f"14-source-{source}")
+        self.investigate((1240, 254)); self.snap("13-torn-slip")
+        puzzle = self.game.archive_paper
+        assert puzzle.found == {0, 1, 3}
         self.press(p.SDLK_r)
-        self.hold(1.5); self.snap("15-bank-uv")
-        self.press(p.SDLK_SPACE)
-        bad = next(i for i, r in enumerate(self.game.case.records)
-                   if r.actual != (r.changed if r.approved_at is not None and r.approved_at <= r.paid_at else r.registered))
-        correct_reason = next(i for i, reason in enumerate(self.game.case.reasons) if reason[0] == "approval")
-        self.press(p.SDLK_1 + ((bad + 1) % 3))
-        while self.game.selected_reason != correct_reason:
-            self.press(p.SDLK_d)
-        self.press(p.SDLK_e)
-        assert not self.game.progress.north_code_found
-        self.hold(1); self.snap("16-wrong-claim")
-        self.press(p.SDLK_j); self.hold(1); self.snap("17-compare-notes"); self.press(p.SDLK_j)
-        self.press(p.SDLK_1 + bad)
-        self.press(p.SDLK_d); self.press(p.SDLK_e)
-        assert not self.game.progress.north_code_found
-        while self.game.selected_reason != correct_reason:
-            self.press(p.SDLK_d)
-        self.snap("18-supported-claim")
-        self.press(p.SDLK_e); self.hold(2); self.snap("19-north-pass")
+        assert len(puzzle.found) == 4
+        self.snap("14-all-pieces")
+        tray, board = puzzle.boxes(puzzle.panel_x(self.game.reporter.x))
+        self.drag(tray[puzzle.tray_order.index(0)], board[1])
+        assert puzzle.slots[1] == 0 and not self.game.progress.north_code_found
+        self.drag(board[1], board[0])
+        for index in (1, 2):
+            self.drag(tray[puzzle.tray_order.index(index)], board[index])
+        self.snap("18-slip-partial")
+        self.drag(tray[puzzle.tray_order.index(3)], board[3])
+        self.hold(2); self.snap("19-north-pass")
         assert self.game.progress.north_code_found
         self.press(p.SDLK_ESCAPE)
         self.investigate((835, 770)); self.hold(1.2); self.snap("20-stage-clear")

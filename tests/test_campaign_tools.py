@@ -98,6 +98,36 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertEqual(gallery.utility_items(), ("ampoule", "decoy"))
         self.assertIsNone(gallery.decoy_throw)
 
+    def test_gallery_ledger_unlocks_drawer_only_after_all_four_pieces_are_assembled(self):
+        gallery = self.gallery
+        self.inspect(gallery, "shipment-ledger")
+        paper = gallery.ledger_paper
+        self.assertEqual(paper.found, {0})
+        self.assertFalse(gallery.targets["star-drawer"].enabled)
+        gallery.close_panels()
+        for name in ("shift-log", "door-log", "seal-copy"):
+            self.inspect(gallery, name)
+            gallery.close_panels()
+        self.inspect(gallery, "shipment-ledger")
+        self.assertEqual(paper.found, set(range(4)))
+        tray, board = paper.boxes(paper.panel_x(gallery.reporter.x))
+        for slot, piece in enumerate((0, 1, 3, 2)):
+            for event_type, box in ((p.SDL_MOUSEBUTTONDOWN, tray[paper.tray_order.index(piece)]),
+                                    (p.SDL_MOUSEBUTTONUP, board[slot])):
+                x, y, w, h = box
+                self.app.handle_event(SimpleNamespace(type=event_type, button=p.SDL_BUTTON_LEFT,
+                                                      x=int(x + w / 2), y=719 - int(y + h / 2)))
+        self.assertFalse(gallery.solved)
+        self.assertFalse(gallery.targets["star-drawer"].enabled)
+        self.key(p.SDLK_1 + paper.tray_order.index(2))
+        paper.focus = 2
+        self.key(p.SDLK_SPACE)
+        self.key(p.SDLK_1 + paper.tray_order.index(3))
+        paper.focus = 3
+        self.key(p.SDLK_SPACE)
+        self.assertTrue(gallery.solved)
+        self.assertTrue(gallery.targets["star-drawer"].enabled)
+
     def test_vault_lockbox_requires_the_badge_in_normal_play(self):
         vault = Vault(self.gallery)
         self.inspect(vault, "lockbox")

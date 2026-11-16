@@ -6,7 +6,6 @@ from pathlib import Path
 import pico2d
 
 from room import SCALE
-from ledger_case import SOURCE_NAMES, SOURCE_LABELS, clock
 import math
 
 
@@ -125,7 +124,6 @@ class Interface:
             "ampoule": ("질주 앰풀", pico2d.load_image(str(assets / "items/sprint-ampoule.png"))),
             "decoy": ("소음탄", pico2d.load_image(str(assets / "items/noise-decoy.png"))),
         }
-        self.ledger_image = pico2d.load_image(str(assets / "props/archive-ledgers.png"))
 
     @staticmethod
     def item_icon(icon, x, y, width, height, *, angle=0):
@@ -356,109 +354,6 @@ class Interface:
             else:
                 self.small.draw(x + 129, 354, "빈 장착 칸", MUTED, "center")
         self.small.draw(364, 190, "R  선택한 도구 사용 · UV는 소모되지 않는다.")
-
-    def book_puzzle(self, case, view, selected, transfer, reason, message, actor_x, seen, bank_recorded, uv_on):
-        x = 24 if actor_x > 835 else 596
-        frame(x, 60, 660, 600)
-        self.heading.draw(x + 32, 616, "송금 자료 대조" if view != "deduction" else "거래와 근거 지목")
-        self.small.draw(x + 628, 616, "Q 닫기", MUTED, "right")
-        heading_rule(x + 32, 596, 596)
-        if view == "shelf":
-            self.small.draw(x + 32, 578, "A / D 또는 1~4 선택   E 펼치기   J 수첩", MUTED)
-            left, width = x + 50, 560
-            self.ledger_image.draw(left + width / 2, 392, width, 293)
-            for index, label in enumerate(SOURCE_LABELS):
-                center = left + (0.2 + index * 0.2) * width
-                self.small.draw(center, 550, str(index + 1), LIGHT, "center")
-                self.small.draw(center, 442, label[0], INK, "center")
-                self.small.draw(center, 420, label[1], INK, "center")
-                self.small.draw(center, 329, f"{index + 1:02d}", INK, "center")
-                if index == selected:
-                    for edge in (center - 51, center + 51):
-                        panel(edge, 260, 1, 271, LIGHT)
-                    panel(center - 51, 260, 103, 2, LIGHT)
-                    panel(center - 51, 530, 103, 2, LIGHT)
-            self.small.draw(x + 32, 218, f"선택  {selected + 1}번 · {SOURCE_NAMES[selected]}")
-            self.small.draw(x + 32, 186, f"기록한 자료 {len(seen)} / 4 · UV 여백 " + ("판독함" if bank_recorded else "미판독"), MUTED)
-            footer = "Space  거래와 근거 지목"
-        elif view == "document":
-            self.small.draw(x + 32, 578, "1 집행   2 거래처   3 정정   4 은행", MUTED)
-            self.body.draw(x + 32, 539, SOURCE_NAMES[selected])
-            self.small.draw(x + 604, 540, "계좌는 끝 4자리", MUTED, "right")
-            self.case_document(x, case, selected, uv_on, bank_recorded)
-            footer = "A / D 자료 전환   Space 판정   J 수첩"
-            if selected == 3:
-                footer = "R UV 비추기   Space 판정   J 수첩"
-        else:
-            self.small.draw(x + 32, 578, "W / S 또는 1~3 전표 선택   A / D 근거 선택", MUTED)
-            self.small.draw(x + 32, 535, "전표", MUTED)
-            self.small.draw(x + 130, 535, "수취 업체", MUTED)
-            self.small.draw(x + 604, 535, "송금 시각", MUTED, "right")
-            for index, record in enumerate(case.records):
-                y = 475 - index * 66
-                panel(x + 26, y - 25, 608, 52, (53, 70, 65) if index == transfer else (25, 39, 41))
-                if index == transfer:
-                    panel(x + 26, y - 25, 3, 52, LIGHT)
-                self.body.draw(x + 38, y + 1, record.reference)
-                self.body.draw(x + 130, y + 1, record.vendor)
-                self.body.draw(x + 604, y + 1, clock(record.paid_at), align="right")
-            self.small.draw(x + 32, 285, f"선택한 주장  {reason + 1} / {len(case.reasons)}", MUTED)
-            for row, line in enumerate(self.body.wrap(case.reasons[reason][1], 590)):
-                self.body.draw(x + 32, 245 - row * 34, line)
-            footer = "E 근거 제출   Space 자료로 돌아가기   J 수첩"
-        for row, line in enumerate(self.small.wrap(message, 590)[:2]):
-            self.small.draw(x + 32, 154 - row * 20, line, (222, 186, 130))
-        heading_rule(x + 32, 113, 596)
-        self.small.draw(x + 32, 91, footer, MUTED)
-
-    def case_document(self, x, case, source, uv_on, bank_recorded):
-        records = case.records
-        if source in (0, 3):
-            self.small.draw(x + 36, 500, "전표", MUTED)
-            self.small.draw(x + 130 if source == 0 else x + 360, 500,
-                            "수취 업체" if source == 0 else "송금액(만원)", MUTED,
-                            "left" if source == 0 else "right")
-            self.small.draw(x + 604, 500, "금액 / 시각" if source == 0 else "실제 수취계좌", MUTED, "right")
-            order = range(3) if source == 0 else case.bank_order
-            for row, index in enumerate(order):
-                record = records[index]
-                y = 454 - row * 76
-                panel(x + 26, y - 27, 608, 54, (25, 39, 41))
-                self.body.draw(x + 36, y + 1, record.reference)
-                if source == 0:
-                    self.body.draw(x + 130, y + 1, record.vendor)
-                    self.small.draw(x + 604, y + 1, f"{record.amount}만 / {clock(record.paid_at)}", align="right")
-                else:
-                    self.body.draw(x + 360, y + 1, str(record.amount), align="right")
-                    self.body.draw(x + 604, y + 1, record.actual if uv_on else "----",
-                                   (194, 162, 236) if uv_on else MUTED, "right")
-            caption = "금액이 맞는다고 수취 계좌까지 맞는 것은 아니다."
-            if source == 3:
-                caption = "판독한 계좌는 수첩에 남아 있다." if bank_recorded else "실계좌는 제보자가 UV 잉크로 여백에 적었다."
-        elif source == 1:
-            self.small.draw(x + 36, 500, "등록된 거래처", MUTED)
-            self.small.draw(x + 604, 500, "최초 등록 계좌", MUTED, "right")
-            for row, record in enumerate(sorted(records, key=lambda r: r.vendor)):
-                y = 454 - row * 76
-                panel(x + 26, y - 27, 608, 54, (25, 39, 41))
-                self.body.draw(x + 36, y + 1, record.vendor)
-                self.body.draw(x + 604, y + 1, record.registered, align="right")
-            caption = "계좌 변경은 승인된 시각부터 효력이 생긴다."
-        else:
-            self.small.draw(x + 36, 500, "업체 / 계좌 변경", MUTED)
-            self.small.draw(x + 394, 500, "접수", MUTED, "right")
-            self.small.draw(x + 604, 500, "승인", MUTED, "right")
-            for row, record in enumerate(reversed(records)):
-                y = 454 - row * 76
-                panel(x + 26, y - 29, 608, 62, (25, 39, 41))
-                self.body.draw(x + 36, y + 12, record.vendor)
-                text = f"신청 계좌 {record.changed}" if record.changed else "변경 없음"
-                self.small.draw(x + 36, y - 14, text, MUTED)
-                self.body.draw(x + 394, y + 1, clock(record.requested_at), align="right")
-                self.body.draw(x + 604, y + 1, clock(record.approved_at), align="right")
-            caption = "접수만 된 신청은 아직 승인된 변경이 아니다."
-        for row, line in enumerate(self.small.wrap(caption, 590)):
-            self.small.draw(x + 32, 236 - row * 21, line, MUTED)
 
     def noise_ripple(self, x, y, remaining, duration=1.5):
         renderer = pico2d.clear_canvas.__globals__["renderer"]

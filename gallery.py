@@ -3,20 +3,19 @@ import math
 
 import pico2d as p
 
-from campaign_clues import EVIDENCE_FIELDS, SEAL, SHIPMENTS, correct_evidence, matches_report
+from paper_puzzle import PaperPiece, PaperPuzzle
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
-from restoration import inside
 from room import ASSETS
-from ui import LIGHT, MUTED, frame, heading_rule, panel
+from ui import LIGHT, MUTED, frame, panel
 
 
 LABELS = {
     "shift-log": ("서쪽 서가", "교대 메모 읽기"),
     "door-log": ("중앙 서가", "문 개폐 기록 읽기"),
-    "seal-copy": ("동쪽 서가", "봉인 사본 복원"),
-    "shipment-ledger": ("야간 반출 장부", "기록 대조"),
+    "seal-copy": ("동쪽 서가", "봉인 조각 찾기"),
+    "shipment-ledger": ("야간 반출 장부", "장부 조립하기"),
     "star-drawer": ("별 표식 서랍", "서랍 조사"),
     "supplies": ("입구 보급함", "보급함 열기"),
     "gallery-map": ("입구 보관함", "도면 조사"),
@@ -26,13 +25,6 @@ LABELS = {
     "wall-locker": ("벽면 사물함", "숨기"),
     "north-door": ("북문 검문기", "승인서 제시"),
 }
-# Stroke positions are local to each of the three strips of the same digit.
-STROKES = (
-    ((13, 0, 13, 30), (37, 0, 37, 30)),
-    ((13, 0, 13, 17), (13, 17, 42, 17), (37, 0, 37, 30)),
-    ((37, 0, 37, 24),),
-)
-PIECES = (2, 0, 1)
 
 
 class Gallery(CampaignRoom):
@@ -40,19 +32,15 @@ class Gallery(CampaignRoom):
 
     def __init__(self, previous):
         super().__init__(previous, "gallery", Campaign())
-        self.shift_seen = self.door_seen = self.seal_seen = False
+        self.ledger_paper = PaperPuzzle("찢어진 반출 장부", (
+            PaperPiece("반출 장부", "야간 운반 건", "중앙 장부"),
+            PaperPiece("교대 메모", "교대 후 통과", "서쪽 서가"),
+            PaperPiece("출입문 기록", "북문 개방", "중앙 서가"),
+            PaperPiece("봉인 사본", "별 표식", "동쪽 서가"),
+        ), (1, 3, 0, 2))
         self.solved = self.permit = False
         self.check = "closed"
         self.check_time = 0
-        self.shipment = 0
-        self.evidence_focus = 0
-        self.evidence_choices = [0, 1, 0]
-        self.rotation = [True, False, True]
-        self.slots = [None, None, None]
-        self.drag = None
-        self.seal_slot = 0
-        self.keyboard_strip = False
-        self.pointer = (0, 0)
         self.supplies_taken = False
         self.bell_wait = 0
         self.bell_sound = None
@@ -75,7 +63,7 @@ class Gallery(CampaignRoom):
 
     def close_panels(self):
         super().close_panels()
-        self.drag = None
+        self.ledger_paper.cancel_pick()
 
     def objective(self):
         if self.rehearsal:
@@ -85,10 +73,8 @@ class Gallery(CampaignRoom):
                 return "문서고 근무일지 확인"
             return "동쪽 비상문으로 탈출" if self.campaign.key else "중앙 서가 하단에서 비상열쇠 찾기"
         if not self.solved:
-            if not all((self.shift_seen, self.door_seen, self.seal_seen)):
-                found = sum((self.shift_seen, self.door_seen, self.seal_seen))
-                return f"반출 증거 조사  {found} / 3"
-            return "야간 장부에서 위장 반출 지목"
+            found = len(self.ledger_paper.found)
+            return "야간 장부 조립하기" if found == 4 else f"반출 장부 조각 모으기  {found} / 4"
         if not self.permit:
             return "별 표식 서랍에서 승인서 회수"
         return {"closed": "북문에 승인서 제시", "waiting": "북문 옆 사물함에 숨어 검문 통과",
@@ -116,24 +102,25 @@ class Gallery(CampaignRoom):
             self.read("감시회랑 도면", "서쪽 교대 메모, 중앙 출입문 기록, 동쪽 봉인 사본.",
                       "Caps Lock으로 확인한다. 발소리를 줄이려면 Shift를 누른 채 걷자.")
         elif name == "shift-log":
-            self.shift_seen = True
-            lines = ("교대 기준은 20:00. 이후 허가되지 않은 수레 한 대가 지나갔다.",)
+            self.ledger_paper.found.add(1)
+            lines = ("교대가 끝난 뒤 허가 없이 수레가 한 대 지나갔다.", "메모 뒤에 반출 장부 조각이 붙어 있다.")
             self.record("gallery-shift", "교대 메모", lines)
             self.read("교대 메모", *lines)
         elif name == "door-log":
-            self.door_seen = True
-            lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "동문은 고장 점검으로 잠겨 있었다.")
+            self.ledger_paper.found.add(2)
+            lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "기록 사이에 끼워진 반출 장부 조각을 챙겼다.")
             self.record("gallery-doors", "문 개폐 기록", lines)
             self.read("문 개폐 기록", *lines)
         elif name == "seal-copy":
-            if self.seal_seen:
-                self.read("복원한 봉인 사본", f"봉인 번호의 마지막 자리: {SEAL}.")
-            else:
-                self.open_special("seal", "사본 세 조각의 선과 종이 경계를 잇는다.")
+            self.ledger_paper.found.add(3)
+            lines = ("서가에 떨어진 봉인 사본에서 반출 장부 조각을 찾았다.", "찢긴 가장자리에는 별 표식이 남아 있다.")
+            self.record("gallery-seal", "봉인 사본", lines)
+            self.read("봉인 사본", *lines)
         elif name == "shipment-ledger":
             if self.solved:
-                self.read("야간 반출 장부", "별 표식이 있는 거래를 지목했다. 동쪽의 별 표식 서랍을 확인하자.")
+                self.read("야간 반출 장부", "별 표식이 있는 기록을 복원했다. 동쪽의 별 표식 서랍을 확인하자.")
             else:
+                self.ledger_paper.found.add(0)
                 self.open_special("ledger", "")
         elif name == "star-drawer":
             if self.permit:
@@ -231,189 +218,38 @@ class Gallery(CampaignRoom):
         self.ending_scene = None
         self.complete_time = 0.9
 
+    def handle_key(self, key):
+        if self.special == "ledger" and key in (p.SDLK_ESCAPE, p.SDLK_j):
+            self.ledger_paper.cancel_pick()
+        return super().handle_key(key)
+
     def special_key(self, key):
-        if self.special == "seal":
-            if key == p.SDLK_e:
-                self.check_seal()
-            elif key in (p.SDLK_1, p.SDLK_2, p.SDLK_3):
-                self.keyboard_strip = True
-                index = key - p.SDLK_1
-                piece = PIECES[index]
-                if piece not in self.slots:
-                    self.drag = piece if self.drag != piece else None
-            elif key == p.SDLK_r and self.drag is not None:
-                self.rotation[self.drag] = not self.rotation[self.drag]
-            elif key in (p.SDLK_UP, p.SDLK_DOWN) and self.drag is not None:
-                self.seal_slot = (self.seal_slot + (-1 if key == p.SDLK_UP else 1)) % len(self.slots)
-            elif key == p.SDLK_SPACE:
-                if self.drag is not None:
-                    self.place_strip(self.seal_slot)
-                elif self.slots[self.seal_slot] is not None:
-                    self.keyboard_strip = True
-                    self.drag = self.slots[self.seal_slot]
-                    self.slots[self.seal_slot] = None
+        if self.special == "ledger":
+            self.ledger_paper.key(key)
+            self.finish_ledger_paper()
+
+    def finish_ledger_paper(self):
+        if self.special != "ledger" or not self.ledger_paper.solved:
             return
-        if key in (p.SDLK_w, p.SDLK_UP, p.SDLK_s, p.SDLK_DOWN):
-            self.shipment = (self.shipment + (-1 if key in (p.SDLK_w, p.SDLK_UP) else 1)) % len(SHIPMENTS)
-            self.prompt = ""
-        elif key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
-            self.evidence_focus = (self.evidence_focus + (-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)) % 3
-        elif key == p.SDLK_SPACE:
-            self.change_evidence(self.evidence_focus)
-        elif key == p.SDLK_e:
-            if not all((self.shift_seen, self.door_seen, self.seal_seen)):
-                self.prompt = "세 증거를 먼저 수첩에 모아야 한다."
-            elif not correct_evidence(self.evidence_choices) or not matches_report(SHIPMENTS[self.shipment]):
-                self.prompt = "세 증거를 함께 대조해 다시 판단하자."
-            else:
-                self.solved = True
-                self.targets["star-drawer"].enabled = True
-                self.special = None
-                self.record("gallery-deduction", "위장 반출 확인", ("세 조건에 맞는 별 표식의 운반 기록을 찾았다.",))
-                self.read("위장 반출 확인", "별 표식의 기록만 세 증거와 일치한다.", "별 표식 서랍을 조사하자.")
-
-    def change_evidence(self, index):
-        self.prompt = ""
-        self.evidence_focus = index
-        self.evidence_choices[index] = (self.evidence_choices[index] + 1) % len(EVIDENCE_FIELDS[index][1])
-
-    def submit_box(self):
-        return self.panel_x() + 34, 150, 108, 35
-
-    def evidence_box(self, index):
-        return self.panel_x() + 34 + 183 * index, 198, 174, 65
-
-    def panel_x(self):
-        return 24 if self.reporter.x > 835 else 646
-
-    def seal_boxes(self):
-        x = self.panel_x()
-        return ([(x + 40, 280 + 48 * (2 - i), 125, 42) for i in range(3)],
-                [(x + 387, 288 + 30 * (2 - i), 125, 30) for i in range(3)])
-
-    def check_seal(self):
-        if self.slots == [0, 1, 2] and not any(self.rotation):
-            self.seal_seen = True
-            self.special = None
-            self.record("gallery-seal", "봉인 사본", (f"이어 붙인 봉인 번호의 끝자리는 {SEAL}.",))
-            self.read("봉인 사본 복원", f"마지막 숫자는 {SEAL}. 수첩에 기록했다.")
-        else:
-            self.prompt = "끊긴 선과 뒤집힌 조각을 확인하자."
-
-    def place_strip(self, slot):
-        if self.drag in self.slots:
-            self.slots[self.slots.index(self.drag)] = None
-        self.slots[slot] = self.drag
-        self.drag = None
+        self.solved = True
+        self.targets["star-drawer"].enabled = True
+        self.special = None
+        self.record("gallery-deduction", "복원한 반출 장부", ("교대 후 북문을 지난 수레에 별 표식이 붙어 있었다.",))
+        self.read("복원한 반출 장부", "허가 없이 북문을 지난 수레에는 별 표식이 있었다.",
+                  "동쪽의 별 표식 서랍에서 북문 승인서를 찾자.")
 
     def handle_pointer(self, event):
         if self.handle_bag_click(event):
             return
-        point = event.x, 719 - event.y
-        if self.special == "ledger" and event.type == p.SDL_MOUSEBUTTONDOWN and event.button == p.SDL_BUTTON_LEFT:
-            for i in range(len(SHIPMENTS)):
-                if inside(point, (self.panel_x() + 34, 443 - i * 47, 542, 38)):
-                    self.shipment = i
-                    self.prompt = ""
-                    return
-            for i in range(len(EVIDENCE_FIELDS)):
-                if inside(point, self.evidence_box(i)):
-                    self.change_evidence(i)
-                    return
-            if inside(point, self.submit_box()):
-                self.special_key(p.SDLK_e)
-                return
-        if self.special != "seal":
-            return
-        self.pointer = point
-        self.keyboard_strip = False
-        if event.type == p.SDL_MOUSEMOTION:
-            return
-        pieces, slots = self.seal_boxes()
-        i = next((i for i, box in enumerate(pieces) if inside(self.pointer, box)
-                  and PIECES[i] not in self.slots), None)
-        j = next((i for i, box in enumerate(slots) if inside(self.pointer, box)), None)
-        chosen = PIECES[i] if i is not None else (self.slots[j] if j is not None else None)
-        if event.type == p.SDL_MOUSEBUTTONDOWN:
-            if event.button == p.SDL_BUTTON_RIGHT and chosen is not None:
-                self.rotation[chosen] = not self.rotation[chosen]
-            elif event.button == p.SDL_BUTTON_LEFT:
-                if chosen is not None:
-                    self.drag = chosen
-                elif inside(self.pointer, (self.panel_x() + 34, 231, 120, 38)):
-                    self.check_seal()
-        elif event.button == p.SDL_BUTTON_LEFT and self.drag is not None:
-            if j is not None:
-                self.place_strip(j)
-            else:
-                if self.drag in self.slots:
-                    self.slots[self.slots.index(self.drag)] = None
-                self.drag = None
-
-    def draw_strip(self, box, piece):
-        x, y, w, h = box
-        panel(x, y, w, h, (178, 158, 116))
-        panel(x + 2, y + 2, w - 4, h - 4, (212, 191, 147))
-        for x0, y0, x1, y1 in STROKES[piece]:
-            if self.rotation[piece]:
-                x0, y0, x1, y1 = 48 - x0, 30 - y0, 48 - x1, 30 - y1
-            panel(x + (w - 48) / 2 + min(x0, x1), y + (h - 30) / 2 + 30 - max(y0, y1),
-                  max(3, abs(x1 - x0)), max(3, abs(y1 - y0)), (64, 47, 37))
+        if self.special == "ledger":
+            self.ledger_paper.pointer(event, self.reporter.x)
+            self.finish_ledger_paper()
 
     def draw_modal(self):
-        if self.special == "seal":
-            x = self.panel_x()
-            frame(x, 183, 610, 338)
-            self.ui.heading.draw(x + 34, 483, "봉인 사본")
-            self.ui.small.draw(x + 576, 483, "Q 닫기", MUTED, "right")
-            heading_rule(x + 34, 465, 542)
-            self.ui.small.draw(x + 34, 449, "끌어 놓기 · 우클릭으로 뒤집기", MUTED)
-            self.ui.small.draw(x + 40, 430, "봉인 조각", MUTED)
-            self.ui.small.draw(x + 34, 204, "1~3 조각 · R 회전 · 방향키로 칸 선택 · Space 놓기", MUTED)
-            self.ui.small.draw(x + 449, 407, "복원 틀", MUTED, "center")
-            pieces, slots = self.seal_boxes()
-            for i, box in enumerate(pieces):
-                if PIECES[i] not in self.slots and PIECES[i] != self.drag:
-                    self.draw_strip(box, PIECES[i])
-                self.ui.small.draw(box[0] + box[2] + 14, box[1] + box[3] / 2, str(i + 1), MUTED)
-            frame(x + 383, 284, 133, 98, (32, 45, 43))
-            for i, box in enumerate(slots):
-                panel(*box, (62, 69, 52) if i == self.seal_slot else (43, 56, 51))
-                panel(box[0], box[1], box[2], 1, (79, 84, 63))
-                if self.slots[i] is not None and self.slots[i] != self.drag:
-                    self.draw_strip(box, self.slots[i])
-            frame(x + 34, 231, 120, 38)
-            self.ui.small.draw(x + 94, 251, "E 확인", LIGHT, "center")
-            self.ui.small.draw(x + 170, 251, self.prompt, MUTED)
-            if self.drag is not None:
-                px, py = self.pointer
-                if self.keyboard_strip:
-                    px, py = x + 284, 343
-                self.draw_strip((px - 50, py - 24, 100, 48), self.drag)
-            return True
         if self.special == "ledger":
-            x = self.panel_x()
-            frame(x, 129, 610, 463)
-            self.ui.heading.draw(x + 34, 548, "야간 반출 장부")
-            self.ui.small.draw(x + 576, 548, "J 수첩 / Q 닫기", MUTED, "right")
-            heading_rule(x + 34, 525, 542)
-            for column, label in zip((90, 211, 330, 466), ("표식", "시각", "출입문", "봉인 끝자리")):
-                self.ui.small.draw(x + column, 504, label, MUTED, "center")
-            for i, row in enumerate(SHIPMENTS):
-                y = 461 - i * 47
-                panel(x + 34, y - 18, 542, 38, (50, 57, 46) if i == self.shipment else (26, 42, 42))
-                for column, label in zip((90, 211, 330, 466), (row.mark, row.clock, row.gate, str(row.seal))):
-                    self.ui.body.draw(x + column, y, label, LIGHT, "center")
-            self.ui.small.draw(x + 34, 280, "장부에 붙일 증거", MUTED)
-            for i, (label, choices, _) in enumerate(EVIDENCE_FIELDS):
-                bx, by, bw, bh = self.evidence_box(i)
-                frame(bx, by, bw, bh, (51, 57, 46) if i == self.evidence_focus else (26, 42, 42))
-                self.ui.small.draw(bx + 12, by + 46, label, MUTED)
-                self.ui.body.draw(bx + 12, by + 20, choices[self.evidence_choices[i]])
-            frame(*self.submit_box(), (54, 61, 48))
-            self.ui.small.draw(x + 88, 168, "E 제출", LIGHT, "center")
-            help_text = self.prompt or "W/S 장부 · A/D 증거 선택 · Space 값 변경"
-            self.ui.small.draw(x + 159, 168, help_text, MUTED)
+            hint = ("조각 네 개를 맞추면 반출 기록을 읽을 수 있다." if len(self.ledger_paper.found) == 4
+                    else "빈칸에 적힌 서가를 조사해 남은 조각을 찾자.")
+            self.ledger_paper.draw(self.ui, self.reporter.x, hint=hint)
             return True
         return super().draw_modal()
 
