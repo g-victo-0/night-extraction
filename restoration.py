@@ -49,8 +49,7 @@ class Workshop(Archive):
     def trap_at(self, x, y):
         return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
 
-    def draw_floor(self):
-        super().draw_floor()
+    def draw_floor_details(self):
         for left, bottom, right, top in self.layout["hazards"]:
             x, y, w, h = (left * SCALE, bottom * SCALE, (right - left) * SCALE, (top - bottom) * SCALE)
             light = (228, 102, 53) if self.power else (76, 126, 112)
@@ -240,6 +239,8 @@ class Restoration(Game):
         return super().handle_key(key)
 
     def handle_pointer(self, event):
+        if self.handle_bag_click(event):
+            return
         if self.circuit_open:
             self.circuit.pointer(event)
             self.finish_circuit()

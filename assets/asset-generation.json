@@ -1,15 +1,10 @@
 {
   "tool": "built-in image_gen",
-  "purpose": "Playable archive investigation, modular furniture, UV and ledger puzzle assets",
+  "purpose": "Playable archive investigation, modular furniture, lighting and ledger puzzle assets",
   "assets": [
     {
       "file": "items/sprint-ampoule.png",
       "source": "질주 앰풀 기획 시안의 bag-assembly/sprint-ampoule.png",
-      "preparation": "Reused the transparent pixel-art icon in the live bag and equipment display."
-    },
-    {
-      "file": "items/noise-decoy.png",
-      "source": "소음탄 기획 시안의 items-v7/noise.png",
       "preparation": "Reused the transparent pixel-art icon in the live bag and equipment display."
     },
     {
@@ -46,7 +41,7 @@
       "preparation": "Cropped alpha bounds; resized to 138x200. The arch stays fixed as the lower gate leaves slide into the side jambs on stage completion."
     },
     {
-      "file": "items/uv-torch.png",
+      "file": "items/flashlight.png",
       "prompt": "Single compact dark charcoal UV flashlight with brass rim and violet glass lens, diagonal three-quarter pixel-art game icon, transparent alpha, no hand, beam, character, text or background.",
       "source": "exec-3e66cc39-7928-4d78-8b0b-405d6f2e0529.png",
       "preparation": "Alpha cropped and resized to 192x157."

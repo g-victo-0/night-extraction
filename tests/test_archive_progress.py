@@ -25,39 +25,43 @@ class ArchiveProgressTests(unittest.TestCase):
     def close(self):
         self.game.handle_key(pico2d.SDLK_ESCAPE)
 
-    def test_uv_requires_tool_and_reveals_a_reopenable_record(self):
-        self.game.handle_key(pico2d.SDLK_r)
-        self.assertFalse(self.game.progress.uv_clue_read)
-        self.interact(1240, 569)
-        self.assertTrue(self.game.progress.uv_owned)
-        self.assertTrue(self.game.guard.active)
-        self.close()
+    def test_dark_documents_require_the_flashlight_and_remain_in_notebook(self):
         self.interact(835, 409)
+        self.assertEqual(self.game.reading_kind, "dark-document")
+        self.assertFalse(self.game.room.map_clue_found)
+        self.game.handle_key(pico2d.SDLK_2)
+        self.game.handle_key(pico2d.SDLK_r)
+        self.assertFalse(self.game.room.map_clue_found)
+        self.game.handle_key(pico2d.SDLK_1)
+        self.game.handle_key(pico2d.SDLK_r)
+        self.assertTrue(self.game.room.map_clue_found)
         self.assertIn("map-note", self.game.journal.entries)
         self.close()
-        self.interact(835, 409)
-        self.assertEqual(self.game.reading_kind, "uv-note")
+        self.interact(430, 254)
+        self.close()
         self.game.handle_key(pico2d.SDLK_r)
-        self.assertTrue(self.game.progress.uv_clue_read)
-        self.assertIn("uv-clue", self.game.journal.entries)
+        self.interact(835, 409)
+        self.assertEqual(self.game.reading_kind, "dark-document")
+        self.game.handle_key(pico2d.SDLK_r)
+        self.assertTrue(self.game.progress.informer_read)
+        self.assertIn("informer-note", self.game.journal.entries)
         self.close()
         self.game.handle_key(pico2d.SDLK_j)
         self.assertTrue(self.game.journal_open)
         self.game.handle_key(pico2d.SDLK_j)
         self.interact(835, 409)
-        self.assertEqual(self.game.reading_kind, "uv-revealed")
+        self.assertEqual(self.game.reading[0], "제보자의 후속 메모")
 
-    def test_archive_pieces_require_investigation_and_uv(self):
+    def test_archive_pieces_require_investigation_and_light(self):
         self.interact(1240, 254)
         paper = self.game.archive_paper
         self.assertEqual(paper.found, {0})
         self.game.handle_key(pico2d.SDLK_r)
-        self.assertEqual(paper.found, {0})
+        self.assertEqual(paper.found, {0, 2})
         self.close()
         self.interact(430, 569)
         self.close()
-        self.game.progress.uv_owned = True
-        self.game.reveal_uv()
+        self.game.read_informer_note()
         self.close()
         self.interact(1240, 254)
         self.game.handle_key(pico2d.SDLK_r)
@@ -84,7 +88,7 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertFalse(self.game.progress.north_code_found)
         self.assertNotIn("deduction", self.game.journal.entries)
 
-    def test_uv_noise_changes_guard_goal_without_teleporting_him(self):
+    def test_drawer_noise_changes_guard_goal_without_teleporting_him(self):
         guard = self.game.guard
         self.assertTrue(guard.active)
         before = guard.x, guard.y
@@ -116,7 +120,6 @@ class ArchiveProgressTests(unittest.TestCase):
     def test_retry_keeps_found_and_placed_fragments(self):
         paper = self.game.archive_paper
         self.interact(1240, 254)
-        self.game.progress.uv_owned = True
         self.game.handle_key(pico2d.SDLK_r)
         paper.held = 0
         paper.place(0)
@@ -244,7 +247,7 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertTrue(game.caught)
 
     def test_capture_closes_reading_and_retry_preserves_evidence(self):
-        self.game.progress.uv_owned = True
+        self.game.flashlight_on = True
         self.game.progress.catalogue_read = True
         self.game.record("test", "보관된 기록", ("기록 유지",))
         self.game.guard.activate()
@@ -259,7 +262,7 @@ class ArchiveProgressTests(unittest.TestCase):
         self.assertIsNone(self.game.reading)
         self.game.handle_key(pico2d.SDLK_e)
         self.assertFalse(self.game.caught)
-        self.assertTrue(self.game.progress.uv_owned)
+        self.assertFalse(self.game.flashlight_on)
         self.assertTrue(self.game.progress.catalogue_read)
         self.assertIn("test", self.game.journal.entries)
         self.assertEqual((self.game.reporter.x, self.game.reporter.y), tuple(self.game.room.spawn))

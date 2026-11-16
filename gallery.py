@@ -1,6 +1,4 @@
 """The surveillance gallery links the records puzzle to the escape route."""
-import math
-
 import pico2d as p
 
 from seal_rubbing import SealRubbing
@@ -23,7 +21,7 @@ LABELS = {
     "emergency-key": ("중앙 서가 하단", "바닥 틈 조사"),
     "escape-door": ("동쪽 비상문", "비상문 열기"),
     "wall-locker": ("벽면 사물함", "숨기"),
-    "north-door": ("북문 검문기", "승인서 제시"),
+    "north-door": ("기밀문서고 북문", "문 살펴보기"),
 }
 
 
@@ -35,8 +33,6 @@ class Gallery(CampaignRoom):
         super().__init__(previous, Archive("gallery"), Campaign())
         self.rubbing = SealRubbing()
         self.solved = self.permit = False
-        self.check = "closed"
-        self.check_time = 0
         self.supplies_taken = False
         self.bell_wait = 0
         self.bell_sound = None
@@ -71,15 +67,11 @@ class Gallery(CampaignRoom):
             return "야간 장부에서 반출 도장 탁본" if found == 2 else f"교대 메모와 문 개폐 기록 조사  {found} / 2"
         if not self.permit:
             return "별 표식 서랍에서 승인서 회수"
-        return {"closed": "북문에 승인서 제시", "waiting": "북문 옆 사물함에 숨어 검문 통과",
-                "passed": "북문으로 진입"}[self.check]
+        return "북문에 승인서 제시"
 
     def interaction_text(self, item):
-        if item.name == "north-door":
-            if self.rehearsal or self.check == "passed":
-                return "북문", "문서고 진입"
-            if self.check == "waiting":
-                return "북문 검문기", "검문 상태 확인"
+        if item.name == "north-door" and (self.rehearsal or self.permit):
+            return "기밀문서고 북문", "문 열기" if self.rehearsal else "승인서 제시"
         return LABELS[item.name]
 
     def investigate(self):
@@ -94,10 +86,7 @@ class Gallery(CampaignRoom):
             self.read("감시회랑 도면", "누군가 서쪽 서가에 메모를 붙여 두었다.",
                       "Caps Lock으로 확인한다. 발소리를 줄이려면 Shift를 누른 채 걷자.")
         elif name == "shift-log":
-            self.rubbing.found.add(0)
-            lines = ("교대 직후 수레 한 대가 무단 통과했다.", "장부에서 교대 후에 작성된 기록을 확인하자.")
-            self.record("gallery-shift", "교대 메모", lines)
-            self.read("교대 메모", *lines)
+            self.read_by_light("경비 교대 메모", self.read_shift_log)
         elif name == "door-log":
             self.rubbing.found.add(1)
             lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "수레가 지나간 문은 북문이다.")
@@ -121,17 +110,20 @@ class Gallery(CampaignRoom):
             else:
                 self.permit = True
                 self.record("gallery-pass", "북문 승인서", ("별 표식 서랍의 승인서. 북문에서 E로 제시한다.",))
-                self.read("북문 승인서", "승인서를 확보했다. 북문에서 제시한 뒤 검문이 끝날 때까지 사물함에 숨자.")
+                self.read("북문 승인서", "승인서를 확보했다. 북문 앞에서 E로 제시하면 기밀문서고로 들어간다.")
         elif name == "north-door":
-            self.checkpoint()
+            if self.rehearsal or self.permit:
+                self.complete(self.north_destination)
+            else:
+                self.read("기밀문서고 북문", "기밀문서고 출입 승인서가 필요하다.")
         elif name == "supplies":
             if self.supplies_taken:
                 self.notify("보급함은 비어 있다.")
             else:
                 self.supplies_taken = True
-                self.campaign.ampoule = self.campaign.decoy = True
+                self.campaign.ampoule = True
                 self.noise((item.x, item.y - 30))
-                self.notify("질주 앰풀과 소음탄 획득 · Tab으로 교체")
+                self.notify("질주 앰풀 획득 · 2번 선택 후 R로 사용")
         elif name == "bell":
             if not self.bell_wait:
                 self.noise((item.x, item.y - 30))
@@ -152,6 +144,12 @@ class Gallery(CampaignRoom):
             else:
                 self.read("동쪽 비상문", "잠겨 있다. 비상열쇠가 필요하다.")
 
+    def read_shift_log(self):
+        self.rubbing.found.add(0)
+        lines = ("교대 직후 수레 한 대가 무단 통과했다.", "장부에서 교대 후에 작성된 기록을 확인하자.")
+        self.record("gallery-shift", "교대 메모", lines)
+        self.read("교대 메모", *lines)
+
     def play_bell(self):
         if self.bell_sound is None:
             try:
@@ -161,37 +159,6 @@ class Gallery(CampaignRoom):
                 self.bell_sound = False
         if self.bell_sound:
             self.bell_sound.play()
-
-    def checkpoint(self):
-        if self.rehearsal:
-            self.complete(self.north_destination)
-        elif not self.permit:
-            self.read("북문 검문기", "기밀문서고 출입 승인서가 필요하다.")
-        elif self.check == "passed":
-            self.complete(self.north_destination)
-        elif self.check == "waiting":
-            self.notify("오른쪽 사물함에 숨고 경비가 지나갈 때까지 기다리자.")
-        else:
-            self.check = "waiting"
-            self.check_time = 0
-            self.guard.path_goal = None
-            self.notify("검문 시작 · 오른쪽 사물함에 숨자.")
-
-    def update_guards(self, dt):
-        guard = self.guard
-        checkpoint = (self.room.locker.x + 110, self.room.locker.y - 55)
-        guard.inspection_target = checkpoint if self.check == "waiting" else None
-        caught = super().update_guards(dt)
-        if self.check == "waiting" and not caught:
-            self.check_time += dt
-            if (self.reporter.hidden and not any(g.known_locker for g in self.guards)
-                    and guard.state == "patrol" and math.dist((guard.x, guard.y), checkpoint) < 3):
-                self.check = "passed"
-                self.notify("검문 완료 · 나와서 북문으로 이동")
-            elif self.check_time > 22:
-                self.check = "closed"
-                self.notify("검문 시간이 지났다. 승인서를 다시 제시할 수 있다.")
-        return caught
 
     def update(self, dt, horizontal, vertical):
         if self.ending_scene is not None:

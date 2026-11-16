@@ -48,7 +48,6 @@ class SightGuard:
         self.forced_sound = 0.0
         self.last_walkable = (self.x, self.y)
         self.patrol_resume = None
-        self.inspection_target = None
         self.path, self.path_goal = [], None
         self.repath = 0.0
         self.distance = 0.0
@@ -291,9 +290,6 @@ class SightGuard:
                 self.path_goal = None
 
     def patrol(self, dt):
-        if self.inspection_target is not None:
-            self.move_to(self.inspection_target, self.PATROL_SPEED, dt)
-            return
         arrived = self.move_to(self.route[self.route_index], self.PATROL_SPEED, dt)
         self.route_stall = 0.0 if self.moving else self.route_stall + dt
         if self.route_stall >= 0.5 and not arrived and self.repath <= 0:

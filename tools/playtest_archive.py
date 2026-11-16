@@ -131,13 +131,15 @@ class Replay:
 
     def run(self):
         self.snap("01-start")
-        self.investigate((835, 409)); self.hold(2); self.snap("02-note"); self.press(p.SDLK_ESCAPE)
+        self.investigate((835, 409)); self.snap("02-unlit-note")
+        assert not self.game.room.map_clue_found
+        self.press(p.SDLK_r); self.hold(2); self.snap("02-note"); self.press(p.SDLK_ESCAPE)
+        assert self.game.room.map_clue_found and self.game.flashlight_on
         self.investigate((430, 254)); self.hold(2); self.snap("03-map-found"); self.press(p.SDLK_ESCAPE)
         self.press(p.SDLK_CAPSLOCK); self.hold(1); self.snap("04-map"); self.press(p.SDLK_CAPSLOCK)
         self.investigate((430, 569)); self.hold(2); self.snap("05-catalogue"); self.press(p.SDLK_ESCAPE)
         self.press(p.SDLK_e); self.hold(2); self.snap("06-bonus"); self.press(p.SDLK_ESCAPE)
-        self.investigate((1240, 569)); self.hold(2); self.snap("07-uv"); self.press(p.SDLK_ESCAPE)
-        assert self.game.progress.uv_owned
+        self.investigate((1240, 569)); self.hold(2); self.snap("07-noisy-drawer"); self.press(p.SDLK_ESCAPE)
         # Leave on the opposite side from the guard approaching the noisy cupboard.
         self.walk_to((1450, 569))
         self.walk_to((1450, 380))
@@ -154,8 +156,8 @@ class Replay:
                    and guard.x > 1430 and guard.direction == "down")
         self.press(p.SDLK_e)
         self.investigate((970, 409)); self.snap("11-informer-note")
-        self.press(p.SDLK_1); self.press(p.SDLK_r); self.hold(1.5); self.snap("12-uv-revealed")
-        assert self.game.progress.uv_clue_read
+        self.press(p.SDLK_1); self.press(p.SDLK_r); self.hold(1.5); self.snap("12-lit-note")
+        assert self.game.progress.informer_read
         self.press(p.SDLK_ESCAPE)
         self.press(p.SDLK_r)
         self.investigate((1240, 254)); self.snap("13-torn-slip")

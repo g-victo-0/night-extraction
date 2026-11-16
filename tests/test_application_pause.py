@@ -40,7 +40,7 @@ class ApplicationPauseTests(unittest.TestCase):
 
     def test_title_discards_run_and_restart_builds_a_new_archive(self):
         old = self.app.game
-        old.progress.uv_owned = True
+        old.flashlight_on = True
         old.rehearsal = True
         old.record("test", "이전 판", ("남겨 둔 기록",))
         self.key(p.SDLK_ESCAPE)
@@ -52,7 +52,7 @@ class ApplicationPauseTests(unittest.TestCase):
         self.assertIsNot(self.app.game, old)
         self.assertEqual(self.app.game.room.name, "서고")
         self.assertFalse(self.app.game.rehearsal)
-        self.assertFalse(self.app.game.progress.uv_owned)
+        self.assertFalse(self.app.game.flashlight_on)
         self.assertNotIn("test", self.app.game.journal.entries)
 
     def test_capture_scene_can_be_paused_and_resumed(self):

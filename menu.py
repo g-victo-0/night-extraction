@@ -23,7 +23,7 @@ CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
     ("E", "대상 앞에서 조사 · 숨기 · 문 열기"),
     ("Tab  /  1·2", "가방 열기 · 장착 칸 선택 · 가방에서 A/D 교체"),
-    ("R", "장착한 도구 사용"),
+    ("R", "1번 손전등 켜기/끄기 · 2번 질주 앰풀 사용"),
     ("J", "취재 수첩 열기"),
     ("Caps Lock", "찾은 지도 펼치기"),
     ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
@@ -250,13 +250,10 @@ class Application:
     def advance(self):
         rehearsal = self.game.rehearsal
         selected_slot = self.game.selected_slot
+        flashlight_on = self.game.flashlight_on
         boost = self.game.boost
         destination = getattr(self.game, "next_room", None)
         if destination == "restoration":
-            # The vault uses this kit even if rehearsal is switched off after the archive.
-            if rehearsal and not self.game.progress.uv_owned:
-                self.game.progress.uv_owned = True
-                self.game.record("uv", "UV 키트", ("리허설 진입 장비. 1번 장착 칸에서 R로 사용한다.",))
             if self.restoration is None:
                 self.restoration = Restoration(self.game)
             else:
@@ -285,6 +282,7 @@ class Application:
             self.game = self.gallery
         self.game.rehearsal = rehearsal
         self.game.selected_slot = selected_slot
+        self.game.flashlight_on = flashlight_on
         self.game.boost = boost
         if rehearsal or destination in FORWARD_DESTINATIONS:
             self.game.toast_time = 0

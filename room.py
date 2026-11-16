@@ -11,7 +11,17 @@ WIDTH = 1672
 HEIGHT = 941
 SCALE = 1280 / WIDTH
 ASSETS = Path(__file__).parent / "assets"
-NIGHT_TINT = (150, 163, 185)
+NIGHT_TINT = (78, 93, 116)
+FURNITURE_TINT = (155, 160, 171)
+LIT_FURNITURE_TINT = (230, 221, 201)
+
+
+def draw_tinted(image, tint, draw):
+    pico2d.SDL_SetTextureColorMod(image.texture, *tint)
+    try:
+        draw()
+    finally:
+        pico2d.SDL_SetTextureColorMod(image.texture, 255, 255, 255)
 
 
 class Furniture:
@@ -116,8 +126,8 @@ class Archive:
         point.facing = data.get("facing", "up")
         return point
 
-    def draw_floor(self):
-        self.draw_background()
+    def draw_floor_details(self):
+        pass
 
     def scene_items(self):
         return [self.north_door, self.locker, *self.furniture, *self.stations]
@@ -225,15 +235,14 @@ class Archive:
         return abs(crossing_x - passage.x) <= passage.width / 2
 
     def draw_background(self):
-        texture = self.image.texture
-        pico2d.SDL_SetTextureColorMod(texture, *NIGHT_TINT)
-        try:
-            self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
-        finally:
-            pico2d.SDL_SetTextureColorMod(texture, 255, 255, 255)
+        draw_tinted(self.image, NIGHT_TINT,
+                    lambda: self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE))
 
-    def draw(self, reporter, *guards, floor_overlay=None):
-        self.draw_floor()
+    def draw(self, reporter, *guards, flashlight=None, floor_overlay=None):
+        self.draw_background()
+        if flashlight is not None:
+            flashlight(reporter, self)
+        self.draw_floor_details()
         if floor_overlay is not None:
             floor_overlay()
         for guard in guards:
@@ -242,8 +251,14 @@ class Archive:
         # Draw north objects first. A south object then covers the actor behind it.
         actors = [] if reporter.hidden else [reporter]
         actors.extend(guard for guard in guards if guard.active)
-        for item in sorted([*self.scene_items(), *actors], key=lambda item: item.y, reverse=True):
-            item.draw()
+        objects = self.scene_items()
+        lit = self.interaction(reporter) if flashlight is not None else None
+        for item in sorted([*objects, *actors], key=lambda item: item.y, reverse=True):
+            if item not in objects or item.image is None:
+                item.draw()
+                continue
+            focused = lit and abs(item.x - lit.x) < 64 and abs(item.y - lit.y) < 80
+            draw_tinted(item.image, LIT_FURNITURE_TINT if focused else FURNITURE_TINT, item.draw)
 
     def draw_overview(self, offset_x, offset_y, width):
         scale = width / WIDTH

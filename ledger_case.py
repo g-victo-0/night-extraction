@@ -80,7 +80,7 @@ class LedgerCase:
         if bank_visible:
             return tuple(f"{self.records[i].reference} · {self.records[i].amount}만원 · 실계좌 {self.records[i].actual}"
                          for i in self.bank_order)
-        return ("금액과 전표 번호는 보이지만 실수취계좌는 여백에 UV 잉크로 적혀 있다.",)
+        return ("자료철 안쪽이 어두워 실제 수취 계좌는 읽을 수 없다.",)
 
     def conclusion(self, selected):
         record = self.records[selected]

@@ -20,7 +20,6 @@ class CampaignToolsTests(unittest.TestCase):
         self.app = Application(SimpleNamespace(brightness=1))
         self.gallery = self.app.gallery = self.app.game = Gallery(Game())
         self.app.show("play")
-        self.gallery.progress.uv_owned = True
         self.inspect(self.gallery, "supplies")
 
     @staticmethod
@@ -45,7 +44,6 @@ class CampaignToolsTests(unittest.TestCase):
                 previous.room.power = False
             elif isinstance(previous, Gallery):
                 previous.permit = True
-                previous.check = "passed"
             self.press_north(previous)
             self.assertTrue(previous.stage_complete)
             self.app.update(DOOR_OPEN_DURATION, 0, 0)
@@ -66,7 +64,6 @@ class CampaignToolsTests(unittest.TestCase):
                 previous.room.power = False
             elif isinstance(previous, Gallery):
                 previous.permit = True
-                previous.check = "passed"
             self.press_north(previous)
             self.app.update(FORWARD_DURATION, 0, 0)
             self.assertIsInstance(self.app.game, room_type)
@@ -131,71 +128,55 @@ class CampaignToolsTests(unittest.TestCase):
         vault.reenter()
         self.assertEqual(vault.room.north_door.open_amount, 1)
 
-    def test_inventory_switches_without_consuming_and_keeps_selection_in_next_room(self):
+    def test_flashlight_and_ampoule_use_separate_slots_across_rooms(self):
         gallery = self.gallery
+        self.key(p.SDLK_r)
+        self.assertTrue(gallery.flashlight_on)
         self.key(p.SDLK_TAB)
-        self.key(p.SDLK_d)
-        self.assertEqual(gallery.equipped_utility(), "decoy")
         self.app.handle_event(SimpleNamespace(type=p.SDL_MOUSEBUTTONDOWN,
                                               button=p.SDL_BUTTON_LEFT, x=724, y=359))
-        self.assertEqual(gallery.equipped_utility(), "ampoule")
-        self.key(p.SDLK_d)
-        self.assertEqual(gallery.utility_items(), ("ampoule", "decoy"))
+        self.assertEqual(gallery.selected_slot, 1)
+        self.assertTrue(gallery.campaign.ampoule)
         self.key(p.SDLK_q)
         gallery.complete("vault")
         self.app.advance()
         vault = self.app.game
         self.assertIsInstance(vault, Vault)
-        self.assertEqual(vault.equipped_utility(), "decoy")
         self.assertEqual(vault.selected_slot, 1)
+        self.assertTrue(vault.flashlight_on)
         vault.complete("gallery-return")
         self.app.advance()
-        self.assertEqual(self.app.game.equipped_utility(), "decoy")
+        self.assertTrue(self.app.game.campaign.ampoule)
+        self.assertTrue(self.app.game.flashlight_on)
 
-    def test_decoy_can_be_used_first_and_sounds_only_on_landing(self):
-        gallery = self.gallery
-        self.key(p.SDLK_TAB)
-        self.key(p.SDLK_d)
-        self.key(p.SDLK_q)
-        gallery.reporter.direction = "right"
-        with (patch.object(gallery, "noise") as sound,
-              patch.object(gallery, "play_decoy_impact") as impact):
-            self.key(p.SDLK_r)
-            self.assertEqual(gallery.utility_items(), ("ampoule",))
-            target = gallery.decoy_throw.target
-            gallery.update(0.1, 0, 0)
-            sound.assert_not_called()
-            impact.assert_not_called()
-            gallery.update(0.3, 0, 0)
-            sound.assert_called_once_with(target)
-            impact.assert_called_once_with()
-        self.key(p.SDLK_r)
-        self.assertEqual(gallery.boost, 4)
-        self.assertEqual(gallery.utility_items(), ())
-        self.assertTrue(gallery.progress.uv_owned)
-
-    def test_ampoule_can_be_used_first_and_boost_survives_a_room_change(self):
+    def test_ampoule_is_consumed_and_boost_survives_a_room_change(self):
         gallery = self.gallery
         self.key(p.SDLK_2)
         self.key(p.SDLK_r)
-        self.assertEqual(gallery.utility_items(), ("decoy",))
-        self.assertEqual(gallery.equipped_utility(), "decoy")
+        self.assertFalse(gallery.campaign.ampoule)
+        self.assertFalse(gallery.flashlight_on)
         gallery.update(1, 0, 0)
+        self.key(p.SDLK_r)
+        self.assertAlmostEqual(gallery.boost, 3)
         gallery.complete("vault")
         self.app.advance()
         vault = self.app.game
         self.assertAlmostEqual(vault.boost, 3)
         vault.update(0.1, 0, 0)
         self.assertEqual(vault.reporter.speed_multiplier, 1.4)
-        self.assertEqual(vault.equipped_utility(), "decoy")
 
-    def test_blocked_throw_preserves_the_decoy(self):
-        gallery = self.gallery
-        gallery.equip_utility("decoy")
-        with patch.object(gallery.room, "movement_clear", return_value=False):
-            gallery.use_item()
-        self.assertEqual(gallery.utility_items(), ("ampoule", "decoy"))
-        self.assertIsNone(gallery.decoy_throw)
+    def test_vault_dark_seal_requires_light_with_the_flashlight_slot_selected(self):
+        vault = self.app.game = self.app.vault = Vault(self.gallery)
+        self.key(p.SDLK_2)
+        self.inspect(vault, "seal-mark")
+        self.assertFalse(vault.known)
+        self.key(p.SDLK_r)
+        self.assertFalse(vault.known)
+        self.assertTrue(vault.campaign.ampoule)
+        self.key(p.SDLK_1)
+        self.key(p.SDLK_r)
+        self.assertTrue(vault.known)
+        self.assertIn("vault-seal", vault.journal.entries)
 
     def test_gallery_requires_two_clues_and_the_matching_rubbing(self):
         gallery = self.gallery
@@ -204,6 +185,11 @@ class CampaignToolsTests(unittest.TestCase):
             self.key(key)
         self.assertFalse(gallery.solved)
         self.assertEqual(gallery.rubbing.stroke, 0)
+        gallery.close_panels()
+        self.inspect(gallery, "shift-log")
+        self.assertNotIn("gallery-shift", gallery.journal.entries)
+        self.key(p.SDLK_r)
+        self.assertIn("gallery-shift", gallery.journal.entries)
         gallery.close_panels()
         for name in ("shift-log", "door-log"):
             self.inspect(gallery, name)
@@ -266,24 +252,20 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertEqual(circuit.path, [0, 1, 2, 3, 4, 9, 14, 19])
         self.assertTrue(workshop.room.power)
 
-    def test_gallery_checkpoint_can_finish_after_a_guard_watches_the_player_hide(self):
+    def test_gallery_permit_opens_north_door_without_waiting_for_a_guard(self):
         gallery = self.gallery
-        locker = gallery.room.locker
+        gallery.guard.active = False
+        self.press_north(gallery)
+        self.assertFalse(gallery.stage_complete)
+        self.assertIsNotNone(gallery.reading)
+        gallery.close_panels()
         gallery.permit = True
-        gallery.check = "waiting"
-        gallery.guard.delay = 0
-        gallery.guard.x, gallery.guard.y = locker.x, locker.y - 100
-        gallery.guard.direction = "up"
-        self.inspect(gallery, "wall-locker")
-        self.assertTrue(gallery.guard.known_locker)
-        self.assertTrue(gallery.reporter.hidden)
-        for _ in range(300):
-            self.app.update(.05, 0, 0)
-            self.assertEqual(self.app.screen, "play")
-            if gallery.check == "passed":
-                break
-        self.assertEqual(gallery.check, "passed")
-        self.assertFalse(gallery.guard.known_locker)
+        self.press_north(gallery)
+        self.assertTrue(gallery.stage_complete)
+        self.assertFalse(gallery.reporter.hidden)
+        self.assertIsNone(gallery.reading)
+        self.app.update(FORWARD_DURATION, 0, 0)
+        self.assertIsInstance(self.app.game, Vault)
 
     def test_vault_lockbox_requires_the_badge_in_normal_play(self):
         vault = Vault(self.gallery)

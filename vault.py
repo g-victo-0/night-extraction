@@ -12,7 +12,7 @@ from vault_gate import VaultRoom
 
 
 LABELS = {
-    "uv-mark": ("남서쪽 정비함", "안쪽 조사"),
+    "seal-mark": ("남서쪽 정비함", "안쪽 조사"),
     "vault-map": ("입구 도면함", "도면 조사"),
     "lockbox": ("잠금 수납장", "출입증 제시"),
     "vault-bonus": ("보존 상자", "보조 기록 조사"),
@@ -94,7 +94,7 @@ class Vault(CampaignRoom):
             return "남쪽 통로로 감시회랑 귀환" if self.campaign.key_hint else "북동쪽 수납장에서 근무일지 확인"
         if self.safe_open:
             return "북쪽 금고에서 기밀문서 회수"
-        return "북쪽 금고의 봉인 해제" if self.known else "남서쪽 정비함의 UV 단서 확인"
+        return "북쪽 금고의 봉인 해제" if self.known else "남서쪽 정비함의 봉인표 찾기"
 
     def interaction_text(self, item):
         if item.name == "north-door" and self.campaign.documents:
@@ -107,7 +107,7 @@ class Vault(CampaignRoom):
         self.known = True
         code = "  ·  ".join(SYMBOLS[i] for i in self.code)
         self.record("vault-seal", "정비함의 봉인 표식", (code, "왼쪽부터 순서대로 금고에 입력한다."))
-        self.read("UV로 드러난 표식", code, "왼쪽부터 차례로 금고에 입력한다.", kind="vault-mark")
+        self.read("정비함 안쪽의 봉인표", code, "왼쪽부터 차례로 금고에 입력한다.")
 
     def handle_key(self, key):
         if self.intro is not None:
@@ -117,18 +117,7 @@ class Vault(CampaignRoom):
                 self.alarm_time += remaining
                 self.finish_intro()
             return True
-        if self.reading_kind == "vault-mark" and not (self.journal_open or self.bag_open) and key == p.SDLK_r:
-            self.use_item()
-            return True
         return super().handle_key(key)
-
-    def use_item(self):
-        if self.reading_kind == "vault-mark" and self.selected_slot == 0 and self.progress.uv_owned:
-            self.uv_on = not self.uv_on
-            if self.uv_on:
-                self.reveal_mark()
-            return
-        super().use_item()
 
     def investigate(self):
         item = self.room.interaction(self.reporter)
@@ -140,11 +129,11 @@ class Vault(CampaignRoom):
         elif name == "vault-map":
             self.room.map_collected = True
             self.read("기밀문서고 도면", "북쪽은 금고, 북동쪽은 경비용 수납장이다.", "Caps Lock으로 도면을 확인한다.")
-        elif name == "uv-mark":
-            if self.uv_on or self.known:
+        elif name == "seal-mark":
+            if self.known:
                 self.reveal_mark()
             else:
-                self.read("정비함 안쪽", "희미한 잉크 흔적이 있다. UV 키트를 선택한 뒤 R로 비춘다.", kind="vault-mark")
+                self.read_by_light("어두운 정비함 안쪽", self.reveal_mark)
         elif name == "lockbox":
             if self.progress.guard_badge or self.rehearsal:
                 self.campaign.key_hint = True
@@ -183,7 +172,6 @@ class Vault(CampaignRoom):
                 return
             self.special = None
             self.safe_open = True
-            self.uv_on = False
             self.notify("봉인이 풀렸다 · E로 기밀문서 회수")
 
     def take_documents(self):
@@ -264,4 +252,4 @@ class Vault(CampaignRoom):
         return {"north-door": "금고", "wall-locker": "사물함", "lockbox": "잠금 수납장"}
 
     def map_hints(self):
-        return {} if self.known else {"uv-mark": "정비함 조사"}
+        return {} if self.known else {"seal-mark": "정비함 조사"}

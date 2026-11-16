@@ -1,13 +1,14 @@
 """World-space lighting effects; no desktop input or external windows."""
+from ctypes import byref
 import math
 
 import pico2d
 
-from room import SCALE
+from room import HEIGHT, SCALE, WIDTH
 from direction import DIRECTIONS
 
 
-def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_alpha=0):
+def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_alpha=0, texture=None):
     renderer = pico2d.clear_canvas.__globals__["renderer"]
     angles = [angle - half_angle + 2 * half_angle * n / 32 for n in range(33)]
     points = [room.ray_end(origin, ray, distance) if room else
@@ -15,8 +16,10 @@ def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_al
               for ray in angles]
     def vertex(point, opacity):
         x, y = point
+        u = max(0, min(1, x / WIDTH))
+        v = max(0, min(1, 1 - y / HEIGHT))
         return pico2d.SDL_Vertex(pico2d.SDL_FPoint(x * SCALE, 720 - y * SCALE),
-                                 pico2d.SDL_Color(*color, opacity), pico2d.SDL_FPoint(0, 0))
+                                 pico2d.SDL_Color(*color, opacity), pico2d.SDL_FPoint(u, v))
 
     # Keep the cone's collision rays and fade the color toward its edges.
     center = vertex(origin, alpha)
@@ -34,20 +37,25 @@ def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_al
         vertices.extend((center, a, b, a, c, d, a, d, b))
     array = (pico2d.SDL_Vertex * len(vertices))(*vertices)
     pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_BLEND)
-    pico2d.SDL_RenderGeometry(renderer, None, array, len(vertices), None, 0)
+    pico2d.SDL_RenderGeometry(renderer, texture, array, len(vertices), None, 0)
     pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
 
 
-def uv_beam(player, room):
+def flashlight_beam(player, room):
     dx, dy = DIRECTIONS[player.direction]
-    origin = player.x + dx * 19, player.y + 43 + dy * 8
-    # At arm's reach the beam falls on the object's upper surface, not its floor footprint.
-    target = room.interaction(player)
-    if target is not None:
-        light_fan(origin, math.atan2(dy, dx), math.radians(23), 90, None, (153, 108, 255), 58)
-    else:
-        origin = player.x + dx * 18, player.y + dy * 18
-        light_fan(origin, math.atan2(dy, dx), math.radians(23), 175, room, (153, 108, 255), 58)
+    origin = player.x, player.y
+    angle = math.atan2(dy, dx)
+    half_angle = math.radians(32)
+    # Draw the lit tiles again through the cone so their original detail comes through.
+    texture = room.image.texture
+    previous_blend = pico2d.SDL_BlendMode()
+    pico2d.SDL_GetTextureBlendMode(texture, byref(previous_blend))
+    pico2d.SDL_SetTextureBlendMode(texture, pico2d.SDL_BLENDMODE_BLEND)
+    try:
+        light_fan(origin, angle, half_angle, 355, room, (255, 249, 230), 244, texture=texture)
+    finally:
+        pico2d.SDL_SetTextureBlendMode(texture, previous_blend.value)
+    light_fan(origin, angle, half_angle, 355, room, (252, 237, 204), 34)
 
 
 def diffuse_glow(x, y, radius, color, opacity):

@@ -135,7 +135,7 @@ class PaperPuzzle:
         x = self.panel_x(actor_x)
         frame(x, 159, 610, 390)
         ui.heading.draw(x + 24, 513, self.title)
-        ui.small.draw(x + 582, 511, "Q 닫기", MUTED, "right")
+        ui.small.draw(x + 582, 511, "R 손전등 · Q 닫기", MUTED, "right")
         heading_rule(x + 24, 488, 562)
         ui.small.draw(x + 24, 465, "조각 가장자리에서 끊긴 선을 이어 붙인다.", MUTED)
         ui.small.draw(x + 24, 444, f"조각  {len(self.found)} / 4", LIGHT)

@@ -21,6 +21,8 @@ class FirstRoomTests(unittest.TestCase):
     def read_desk_note(self):
         self.game.reporter.x, self.game.reporter.y = 835, 409
         self.game.handle_key(pico2d.SDLK_e)
+        if not self.game.flashlight_on:
+            self.game.handle_key(pico2d.SDLK_r)
         self.assertTrue(self.game.room.map_clue_found)
         self.assertIsNotNone(self.game.reading)
         self.game.handle_key(pico2d.SDLK_ESCAPE)
@@ -160,7 +162,8 @@ class FirstRoomTests(unittest.TestCase):
         player = self.game.reporter
         order = []
         shelf = room.furniture[0]
-        with patch.object(room, "draw_background"), patch.object(player, "draw", side_effect=lambda: order.append("player")):
+        with (patch.object(room, "draw_background"), patch("pico2d.SDL_SetTextureColorMod"),
+              patch.object(player, "draw", side_effect=lambda: order.append("player"))):
             patches = [
                 patch.object(item, "draw", side_effect=lambda name=item.name: order.append(name))
                 for item in room.furniture
