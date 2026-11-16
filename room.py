@@ -11,6 +11,7 @@ WIDTH = 1672
 HEIGHT = 941
 SCALE = 1280 / WIDTH
 ASSETS = Path(__file__).parent / "assets"
+NIGHT_TINT = (150, 163, 185)
 
 
 class Furniture:
@@ -224,7 +225,12 @@ class Archive:
         return abs(crossing_x - passage.x) <= passage.width / 2
 
     def draw_background(self):
-        self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
+        texture = self.image.texture
+        pico2d.SDL_SetTextureColorMod(texture, *NIGHT_TINT)
+        try:
+            self.image.draw(640, HEIGHT * SCALE / 2, WIDTH * SCALE, HEIGHT * SCALE)
+        finally:
+            pico2d.SDL_SetTextureColorMod(texture, 255, 255, 255)
 
     def draw(self, reporter, *guards, floor_overlay=None):
         self.draw_floor()

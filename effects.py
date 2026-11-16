@@ -7,7 +7,7 @@ from room import SCALE
 from direction import DIRECTIONS
 
 
-def light_fan(origin, angle, half_angle, distance, room, color, alpha):
+def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_alpha=0):
     renderer = pico2d.clear_canvas.__globals__["renderer"]
     angles = [angle - half_angle + 2 * half_angle * n / 32 for n in range(33)]
     points = [room.ray_end(origin, ray, distance) if room else
@@ -26,7 +26,7 @@ def light_fan(origin, angle, half_angle, distance, room, color, alpha):
         edge = min(index, len(points) - 1 - index, 4) / 4
         mid = (origin[0] + (x - origin[0]) * .66, origin[1] + (y - origin[1]) * .66)
         inner.append(vertex(mid, round(alpha * edge)))
-        outer.append(vertex((x, y), 0))
+        outer.append(vertex((x, y), round(rim_alpha * edge)))
     vertices = []
     for index in range(len(points) - 1):
         a, b = inner[index:index + 2]

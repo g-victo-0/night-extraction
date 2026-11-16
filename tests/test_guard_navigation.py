@@ -116,8 +116,10 @@ class GuardNavigationTests(unittest.TestCase):
         anchor = (self.guard.x, self.guard.y)
         self.guard.x, self.guard.y = 835, 510
         self.assertTrue(self.room.blocks(835, 510))
-        self.step()
-        self.assertLess(math.dist((self.guard.x, self.guard.y), anchor), 5)
+        dt = 0.05
+        self.step(dt)
+        self.assertLessEqual(math.dist((self.guard.x, self.guard.y), anchor),
+                             self.guard.PATROL_SPEED * dt + 1e-6)
         for _ in range(30):
             self.step()
         self.assertGreater(math.dist((self.guard.x, self.guard.y), anchor), 100)

@@ -14,6 +14,10 @@ from room import SCALE
 class SightGuard:
     RANGE = 310
     HALF_ANGLE = math.radians(40)
+    PATROL_SPEED = 118
+    CHASE_SPEED = 195
+    SEARCH_SPEED = 130
+    RETURN_SPEED = 120
     SCAN_DIRECTIONS = ("up", "right", "down", "left")
     SCAN_STEP = 0.85
     SCAN_DURATION = len(SCAN_DIRECTIONS) * SCAN_STEP
@@ -218,7 +222,7 @@ class SightGuard:
         if self.known_locker:
             if not player.hidden:
                 self.known_locker = False
-            elif self.move_to(self.last_seen, 165, dt):
+            elif self.move_to(self.last_seen, self.CHASE_SPEED, dt):
                 self.moving = False
                 self.direction = "up"
                 self.search_time += dt
@@ -234,7 +238,7 @@ class SightGuard:
                     self.begin_search(self.last_seen)
                 return False
         if self.state == "chase":
-            self.move_to(self.last_seen, 165, dt)
+            self.move_to(self.last_seen, self.CHASE_SPEED, dt)
             if visible and math.dist((self.x, self.y), (player.x, player.y)) < 31:
                 return True
             self.chase_stall = 0.0 if self.moving else self.chase_stall + dt
@@ -257,7 +261,7 @@ class SightGuard:
         if self.search_time == 0:
             near = math.dist((self.x, self.y), self.last_seen) < 12
             arrived = (near and self.navigator.clear((self.x, self.y), self.last_seen)
-                       or self.move_to(self.last_seen, 110, dt))
+                       or self.move_to(self.last_seen, self.SEARCH_SPEED, dt))
             self.search_stall = 0.0 if self.moving else self.search_stall + dt
             if not arrived and self.search_stall < 0.65:
                 return
@@ -271,7 +275,7 @@ class SightGuard:
 
     def return_to_patrol(self, dt):
         target = self.patrol_resume if self.patrol_resume is not None else self.route[self.route_index]
-        if self.move_to(target, 100, dt):
+        if self.move_to(target, self.RETURN_SPEED, dt):
             if self.patrol_resume is None:
                 self.route_index = (self.route_index + 1) % len(self.route)
             self.patrol_resume = None
@@ -288,9 +292,9 @@ class SightGuard:
 
     def patrol(self, dt):
         if self.inspection_target is not None:
-            self.move_to(self.inspection_target, 95, dt)
+            self.move_to(self.inspection_target, self.PATROL_SPEED, dt)
             return
-        arrived = self.move_to(self.route[self.route_index], 95, dt)
+        arrived = self.move_to(self.route[self.route_index], self.PATROL_SPEED, dt)
         self.route_stall = 0.0 if self.moving else self.route_stall + dt
         if self.route_stall >= 0.5 and not arrived and self.repath <= 0:
             self.path_goal = None
@@ -301,8 +305,9 @@ class SightGuard:
 
     def draw_vision(self, room):
         dx, dy = DIRECTIONS[self.direction]
-        color = (255, 111, 83) if self.state == "chase" else (237, 210, 133)
-        light_fan((self.x, self.y), math.atan2(dy, dx), self.HALF_ANGLE, self.RANGE, room, color, 60 if self.state == "chase" else 38)
+        color, opacity, rim = ((255, 129, 105), 120, 23) if self.state == "chase" else ((249, 226, 162), 94, 15)
+        light_fan((self.x, self.y), math.atan2(dy, dx), self.HALF_ANGLE, self.RANGE,
+                  room, color, opacity, rim_alpha=rim)
 
     def draw(self):
         Reporter.draw_shadow(self)
