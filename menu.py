@@ -67,8 +67,9 @@ class Application:
         self.selected = self.parent_selection = 0
         self.save_failed = False
         self.backdrop = Archive()
-        self.title_reporter = Reporter((835, 395))
-        self.title_font = Text(96)
+        self.title_reporter = Reporter((1060, 418))
+        self.title_reporter.direction = "left"
+        self.title_font = Text(84)
         self.heading = Text(40)
         self.label = Text(24)
         self.small = Text(16)
@@ -88,7 +89,7 @@ class Application:
     def buttons(self):
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
-            return [(166 + i * 242, 111, 220, 52) for i in range(4)]
+            return [(76, 342 - i * 59, 295, 49) for i in range(4)]
         if self.screen == "game_over":
             return [(390, 246, 240, 53), (650, 246, 240, 53)]
         if self.screen == "pause":
@@ -356,21 +357,15 @@ class Application:
         self.small.draw(640, 216, "방향키 선택 · Enter 확인", MUTED, "center")
 
     def draw_title(self):
-        panel(0, 0, 1280, 720, (6, 12, 17), 35)
-        # Darken the edges like an in-engine camera vignette and leave the archive visible.
-        for i in range(46):
-            alpha = round(249 * (1 - i / 46) ** 1.7)
-            panel(0, 198 + i * 5, 1280, 5, SHADE, alpha)
-        panel(0, 0, 1280, 198, SHADE)
-        for i in range(18):
-            alpha = round(170 * (1 - i / 18) ** 2)
-            panel(0, 715 - i * 5, 1280, 5, SHADE, alpha)
-        self.title_font.draw(642, 288, "야간 반출", (10, 14, 17), "center")
-        self.title_font.draw(640, 292, "야간 반출", LIGHT, "center")
-        panel(416, 221, 125, 1, GOLD)
-        panel(739, 221, 125, 1, GOLD)
-        self.small.draw(640, 220, "NIGHT EXTRACTION", ACCENT, "center")
-        self.small.draw(640, 56, "W / S 또는 방향키   ·   Enter 확인", MUTED, "center")
+        shade = (11, 18, 21)
+        panel(0, 0, 1280, 720, shade, 45)
+        panel(0, 0, 487, 720, shade)
+        for i in range(28):
+            alpha = 255 * (1 - i / 28) ** 1.45
+            panel(487 + i * 6, 0, 6, 720, shade, alpha)
+        self.title_font.draw(76, 526, "야간 반출", LIGHT)
+        panel(80, 461, 280, 1, (78, 84, 74))
+        self.small.draw(80, 69, "방향키 선택   Enter 확인", MUTED)
 
     def draw_overlay(self):
         panel(0, 0, 1280, 720, SHADE, 182)
@@ -403,13 +398,18 @@ class Application:
     def draw_buttons(self):
         for index, ((action, label), (x, y, width, height)) in enumerate(zip(self.choices(), self.buttons())):
             focused = index == self.selected
+            if self.screen == "title":
+                if focused:
+                    panel(x, y + 8, 3, height - 16, ACCENT)
+                self.label.draw(x + 20, y + height / 2, label, LIGHT if focused else MUTED)
+                continue
             panel(x, y, width, height, GOLD if focused else (49, 63, 62))
             panel(x + 1, y + 1, width - 2, height - 2, FOCUS if focused else DARK)
             if focused:
                 panel(x, y, 3, height, ACCENT)
-            title_button = self.screen in ("title", "game_over")
-            self.label.draw(x + width / 2 if title_button else x + 20, y + height / 2 + 1, label,
-                            LIGHT if focused else MUTED, "center" if title_button else "left")
+            centered = self.screen == "game_over"
+            self.label.draw(x + width / 2 if centered else x + 20, y + height / 2 + 1, label,
+                            LIGHT if focused else MUTED, "center" if centered else "left")
             if action == "brightness":
                 value = BRIGHTNESS[self.settings.brightness]
                 self.small.draw(x + width - 103, y + height / 2, value, ACCENT, "center")
