@@ -5,12 +5,12 @@ import pico2d as p
 
 from game import Game
 from map_geometry import feet_overlap
+from power_trace import PowerTrace
 from room import Archive, SCALE
 from ui import DARK, GOLD, LIGHT, MUTED, frame, heading_rule, panel
 
-SYMBOLS = ("원", "삼각", "사각")
 NOTES = (
-    "왼쪽은 꼭짓점이 셋인 표시, 오른쪽은 모서리가 없는 표시.",
+    "차단기의 시작점부터 모든 회색 단자를 지나 도착점에 이을 것.",
     "정비 중에는 함정 전원을 차단하고 퇴실 전까지 복구하지 말 것.",
     "차단 장치는 남서쪽 수납장 안. 이쪽 바닥 통로로 접근한다.",
     "출입증 부품은 입구 오른쪽 수납장과 왼쪽 건조대에 나눠 보관한다.",
@@ -90,12 +90,9 @@ class Restoration(Game):
         self.fragments = set()
         self.fitted = set()
         self.switch_known = False
-        self.cover_open = False
-        self.dials = [0, 0]
-        self.dial_index = 0
-        self.dial_open = False
+        self.circuit = PowerTrace()
+        self.circuit_open = False
         self.assembly_open = False
-        self.dial_message = ""
         self.dragged = None
         self.pointer = (0, 0)
         self.notice = ""
@@ -103,7 +100,7 @@ class Restoration(Game):
 
     @property
     def modal_open(self):
-        return super().modal_open or self.dial_open or self.assembly_open
+        return super().modal_open or self.circuit_open or self.assembly_open
 
     @property
     def badge(self):
@@ -111,7 +108,8 @@ class Restoration(Game):
 
     def close_panels(self):
         super().close_panels()
-        self.dial_open = False
+        self.circuit_open = False
+        self.circuit.dragging = False
         self.assembly_open = False
         self.dragged = None
 
@@ -135,8 +133,8 @@ class Restoration(Game):
 
     def interaction_text(self, item):
         title, label = LABELS[item.name]
-        if item.name == "switch" and self.cover_open and self.room.power:
-            label = "함정 전원 차단"
+        if item.name == "switch" and self.switch_known:
+            label = "회로 연결" if self.room.power else "차단 상태 확인"
         if item.name == "north-door":
             if self.rehearsal:
                 label = "문 열기"
@@ -197,14 +195,9 @@ class Restoration(Game):
                 self.read("정비 수납장", "정비 표시가 붙은 잠긴 수납장이다.", "입구에 정비 기록이 있을 것 같다.")
             elif not self.room.power:
                 self.notify("복원실 함정 전원은 차단된 상태다.")
-            elif self.cover_open:
-                self.room.power = False
-                self.notify("전원 차단 · 복원실 함정이 모두 꺼졌다.")
-                self.record("workshop-power", "함정 전원 차단", ("이번 판 동안 복원실 함정이 꺼진다.",))
             else:
                 self.reporter.stop()
-                self.dial_message = "정비 문서에 적힌 두 표식을 맞춘다."
-                self.dial_open = True
+                self.circuit_open = True
         elif item.name == "wall-locker":
             self.hide_in_locker()
         elif item.name == "north-door":
@@ -214,13 +207,13 @@ class Restoration(Game):
                 self.read("감시회랑 북문", "완성한 경비 출입증이 필요하다." if not self.badge else
                           "함정 전원을 차단한 상태에서 진입해야 한다.")
 
-    def check_dials(self):
-        if self.dials == [1, 0]:
-            self.dial_open = False
-            self.cover_open = True
-            self.notify("덮개를 열었다. E로 차단기를 내린다.")
-        else:
-            self.dial_message = "잠금이 풀리지 않는다. 정비 기록을 확인하자."
+    def finish_circuit(self):
+        if not (self.circuit_open and self.circuit.solved):
+            return
+        self.circuit_open = self.circuit.dragging = False
+        self.room.power = False
+        self.notify("전원 차단 · 복원실 함정이 모두 꺼졌다.")
+        self.record("workshop-power", "복원실 전원 차단", ("우회 회로를 연결해 이 방의 함정을 차단했다.",))
 
     def handle_key(self, key):
         if self.assembly_open:
@@ -232,15 +225,12 @@ class Restoration(Game):
                 if remaining:
                     self.fit_piece(min(remaining))
             return True
-        if self.dial_open:
+        if self.circuit_open:
             if key == p.SDLK_ESCAPE:
-                self.dial_open = False
-            elif key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
-                self.dial_index = 1 - self.dial_index
-            elif key in (p.SDLK_w, p.SDLK_UP, p.SDLK_s, p.SDLK_DOWN):
-                self.dials[self.dial_index] = (self.dials[self.dial_index] + 1) % len(SYMBOLS)
-            elif key == p.SDLK_e:
-                self.check_dials()
+                self.circuit_open = self.circuit.dragging = False
+            else:
+                self.circuit.key(key)
+                self.finish_circuit()
             return True
         if key in (p.SDLK_TAB, p.SDLK_ESCAPE):
             self.dragged = None
@@ -249,20 +239,15 @@ class Restoration(Game):
         return super().handle_key(key)
 
     def handle_pointer(self, event):
+        if self.circuit_open:
+            self.circuit.pointer(event, self.panel_x(self.circuit.SIZE))
+            self.finish_circuit()
+            return
         point = event.x, 719 - event.y
         self.pointer = point
         if event.type == p.SDL_MOUSEMOTION:
             return
         if event.button != p.SDL_BUTTON_LEFT:
-            return
-        if self.dial_open and event.type == p.SDL_MOUSEBUTTONDOWN:
-            x = self.panel_x(440)
-            for i in range(2):
-                if inside(point, (x + 34 + 190 * i, 327, 176, 88)):
-                    self.dial_index = i
-                    self.dials[i] = (self.dials[i] + 1) % len(SYMBOLS)
-            if inside(point, (x + 34, 241, 174, 40)):
-                self.check_dials()
             return
         if not self.assembly_open:
             return
@@ -293,38 +278,6 @@ class Restoration(Game):
 
     def map_hints(self):
         return {"intake-cabinet": "입구 수납장 점검"} if 0 not in self.fragments else {}
-
-    def draw_dials(self):
-        x = self.panel_x(440)
-        frame(x, 207, 440, 313)
-        self.ui.heading.draw(x + 32, 480, "차단기 덮개")
-        self.ui.small.draw(x + 405, 479, "Q 닫기", MUTED, "right")
-        heading_rule(x + 34, 454, 371)
-        for i in range(2):
-            left = x + 34 + 190 * i
-            frame(left, 327, 176, 88, (49, 55, 47) if i == self.dial_index else DARK)
-            self.ui.small.draw(left + 88, 392, "왼쪽" if i == 0 else "오른쪽", MUTED, "center")
-            self.draw_symbol(left + 88, 355, self.dials[i])
-        self.ui.small.draw(x + 34, 305, self.dial_message)
-        frame(x + 34, 241, 174, 40)
-        self.ui.small.draw(x + 121, 262, "E / 클릭 확인", LIGHT, "center")
-        self.ui.small.draw(x + 34, 224, "클릭 또는 A/D 선택 · W/S 돌리기", MUTED)
-
-    def draw_symbol(self, x, y, index):
-        if index == 0:
-            points = [(x + 13 * math.cos(i * math.tau / 20), y + 13 * math.sin(i * math.tau / 20))
-                      for i in range(21)]
-        elif index == 1:
-            points = [(x, y + 14), (x - 14, y - 11), (x + 14, y - 11), (x, y + 14)]
-        else:
-            points = [(x - 12, y - 12), (x - 12, y + 12), (x + 12, y + 12),
-                      (x + 12, y - 12), (x - 12, y - 12)]
-        renderer = p.clear_canvas.__globals__["renderer"]
-        p.SDL_SetRenderDrawColor(renderer, *LIGHT, 255)
-        for offset in (0, 1):
-            vertices = (p.SDL_Point * len(points))(
-                *(p.SDL_Point(round(px) + offset, 720 - round(py)) for px, py in points))
-            p.SDL_RenderDrawLines(renderer, vertices, len(vertices))
 
     def draw_piece(self, x, y, width, height, index):
         panel(x, y, width, height, (184, 176, 144))
@@ -378,8 +331,8 @@ class Restoration(Game):
             self.draw_piece(self.pointer[0] - 56, self.pointer[1] - 32, 112, 64, self.dragged)
 
     def draw_modal(self):
-        if self.dial_open:
-            self.draw_dials()
+        if self.circuit_open:
+            self.circuit.draw(self.ui, self.panel_x(self.circuit.SIZE))
             return True
         if self.assembly_open:
             self.draw_assembly()

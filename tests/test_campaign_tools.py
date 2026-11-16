@@ -25,7 +25,7 @@ class CampaignToolsTests(unittest.TestCase):
 
     @staticmethod
     def inspect(game, name):
-        item = game.targets[name]
+        item = next(item for item in game.room.targets if item.name == name)
         game.reporter.x, game.reporter.y = item.x, item.y - 38
         game.reporter.direction = "up"
         game.investigate()
@@ -197,35 +197,41 @@ class CampaignToolsTests(unittest.TestCase):
         self.assertEqual(gallery.utility_items(), ("ampoule", "decoy"))
         self.assertIsNone(gallery.decoy_throw)
 
-    def test_gallery_ledger_unlocks_drawer_only_after_all_four_pieces_are_assembled(self):
+    def test_gallery_requires_all_three_records_and_a_matching_stencil(self):
         gallery = self.gallery
         self.inspect(gallery, "shipment-ledger")
-        paper = gallery.ledger_paper
-        self.assertEqual(paper.found, {0})
+        self.key(p.SDLK_e)
+        self.assertFalse(gallery.solved)
         self.assertFalse(gallery.targets["star-drawer"].enabled)
         gallery.close_panels()
         for name in ("shift-log", "door-log", "seal-copy"):
             self.inspect(gallery, name)
             gallery.close_panels()
         self.inspect(gallery, "shipment-ledger")
-        self.assertEqual(paper.found, set(range(4)))
-        tray, board = paper.boxes(paper.panel_x(gallery.reporter.x))
-        for slot, piece in enumerate((0, 1, 3, 2)):
-            for event_type, box in ((p.SDL_MOUSEBUTTONDOWN, tray[paper.tray_order.index(piece)]),
-                                    (p.SDL_MOUSEBUTTONUP, board[slot])):
-                x, y, w, h = box
-                self.app.handle_event(SimpleNamespace(type=event_type, button=p.SDL_BUTTON_LEFT,
-                                                      x=int(x + w / 2), y=719 - int(y + h / 2)))
+        self.key(p.SDLK_e)
         self.assertFalse(gallery.solved)
-        self.assertFalse(gallery.targets["star-drawer"].enabled)
-        self.key(p.SDLK_1 + paper.tray_order.index(2))
-        paper.focus = 2
-        self.key(p.SDLK_SPACE)
-        self.key(p.SDLK_1 + paper.tray_order.index(3))
-        paper.focus = 3
-        self.key(p.SDLK_SPACE)
+        for key in (p.SDLK_r, p.SDLK_RIGHT, p.SDLK_UP, p.SDLK_e):
+            self.key(key)
         self.assertTrue(gallery.solved)
         self.assertTrue(gallery.targets["star-drawer"].enabled)
+
+    def test_workshop_only_cuts_power_after_tracing_the_whole_circuit(self):
+        workshop = self.app.game = Restoration(self.gallery)
+        self.inspect(workshop, "maintenance-note")
+        workshop.close_panels()
+        self.inspect(workshop, "switch")
+        self.assertTrue(workshop.room.power)
+        a = {1: p.SDLK_RIGHT, -1: p.SDLK_LEFT, 5: p.SDLK_DOWN, -5: p.SDLK_UP}
+        path = (0, 5, 10, 11, 6, 1, 2, 3, 4, 9, 8, 13, 14, 19, 18, 17, 16, 21, 22, 23, 24)
+        self.key(p.SDLK_RIGHT)
+        self.key(p.SDLK_BACKSPACE)
+        self.assertEqual(workshop.circuit.path, [0])
+        for start, target in zip(path, path[1:]):
+            self.assertTrue(workshop.room.power)
+            self.key(a[target - start])
+        self.assertFalse(workshop.room.power)
+        self.assertFalse(workshop.circuit_open)
+        self.assertIn("workshop-power", workshop.journal.entries)
 
     def test_vault_lockbox_requires_the_badge_in_normal_play(self):
         vault = Vault(self.gallery)

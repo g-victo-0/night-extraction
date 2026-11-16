@@ -117,6 +117,7 @@ class Interface:
         self.small = Text(16)
         self.body = Text(24)
         self.heading = Text(32)
+        self.document_body = Text(22)
         assets = Path(__file__).parent / "assets"
         self.envelope_image = pico2d.load_image(str(assets / "items/evidence-envelope.png"))
         self.uv_image = pico2d.load_image(str(assets / "items/uv-torch.png"))
@@ -194,47 +195,42 @@ class Interface:
         for index, row in enumerate(rows):
             self.small.draw(x + 18, 27 + height - 15 - 18 * index, row)
 
-    def document_rows(self, paragraphs, width=500):
+    def document_rows(self, paragraphs, width):
         rows, offset = [], 0
         for paragraph in paragraphs:
-            for line in self.body.wrap(paragraph, width):
+            for line in self.document_body.wrap(paragraph, width):
                 rows.append((line, offset))
-                offset += 34
-            offset += 10
-        return rows, max(0, offset - 10)
+                offset += 30
+            offset += 8
+        return rows, max(0, offset - 8)
 
     def document(self, title, paragraphs, actor_x, kind=None):
-        width = 536
-        rows, body_height = self.document_rows(paragraphs, width - 68)
-        has_uv_rule = kind == "uv-note"
-        height = max(300, 152 + body_height + (52 if has_uv_rule else 0))
-        x = 34 if actor_x > 835 else 710
+        width = 542
+        rows, body_height = self.document_rows(paragraphs, width - 72)
+        height = max(210, 126 + body_height)
+        x = 36 if actor_x > 835 else 704
         y = (720 - height) / 2
         top = y + height
         uv = kind in ("uv-revealed", "vault-mark")
-        paper = (224, 213, 225) if uv else PAPER
-        frame(x, y, width, height, paper)
-        panel(x + 6, y + 7, 1, height - 14, (168, 142, 103))
-        panel(x + 24, top - 26, 21, 2, (149, 90, 66))
-        self.small.draw(x + 53, top - 25, "취재 기록", (104, 77, 60))
-        icon_space = 58 if kind in ("uv-item", "permit") else 0
-        shown_title = self.heading.fit(title, width - 68 - icon_space)
-        self.heading.draw(x + 32, top - 62, shown_title, INK)
-        panel(x + 32, top - 85, width - 64, 1, (168, 144, 103))
+        paper = (224, 218, 225) if uv else (232, 219, 186)
+        edge = (138, 116, 88) if not uv else (153, 137, 161)
+        ink = (70, 49, 86) if uv else (48, 43, 34)
+        panel(x + 8, y - 8, width, height, (5, 10, 13), 168)
+        panel(x, y, width, height, edge)
+        panel(x + 1, y + 1, width - 2, height - 2, paper)
+        panel(x + 10, y + 12, 1, height - 24, edge, 100)
+        panel(x + 36, top - 63, width - 72, 1, edge)
+        icon = {"uv-item": self.uv_image, "permit": self.envelope_image}.get(kind)
+        title_width = width - 72 - (52 if icon else 0)
+        self.heading.draw(x + 36, top - 34, self.heading.fit(title, title_width), INK)
+        if icon:
+            self.item_icon(icon, x + width - 53, top - 33, 42, 37)
         for line, offset in rows:
-            self.body.draw(x + 32, top - 113 - offset, line,
-                           (73, 47, 97) if uv else INK)
-        if has_uv_rule:
-            self.small.draw(x + 32, y + 63, "일반광에선 보이지 않는 잉크", (96, 72, 98))
-        elif kind == "uv-item":
-            self.uv_image.draw(x + 480, top - 53, 49, 40)
-        elif kind == "permit":
-            self.envelope_image.draw(x + 480, top - 51, 48, 48)
-        panel(x + 32, y + 45, width - 64, 1, (168, 144, 103))
-        key_width = self.key(x + 32, y + 23, "E / Q", paper=True)
-        self.small.draw(x + 41 + key_width, y + 23, "닫기", (81, 65, 48))
+            self.document_body.draw(x + 36, top - 89 - offset, line, ink)
+        panel(x + 36, y + 43, width - 72, 1, edge, 150)
+        self.small.draw(x + 36, y + 21, "E / Q  닫기", (99, 81, 59))
         if kind in ("uv-note", "uv-revealed", "vault-mark"):
-            self.small.draw(x + width - 32, y + 23, "R  UV", (87, 52, 111), "right")
+            self.small.draw(x + width - 36, y + 21, "R  UV 비추기", (87, 52, 111), "right")
 
     def map_label(self, x, y, text, *, color=LIGHT):
         width = self.small.measure(text)[0] + 18

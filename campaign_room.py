@@ -176,7 +176,7 @@ class CampaignRoom(Game):
         if self.special:
             if key == p.SDLK_ESCAPE:
                 self.special = None
-            elif key == p.SDLK_j and self.special != "seal":
+            elif key == p.SDLK_j:
                 self.special = None
                 return super().handle_key(key)
             else:

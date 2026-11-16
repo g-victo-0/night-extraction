@@ -3,7 +3,7 @@ import math
 
 import pico2d as p
 
-from paper_puzzle import PaperPiece, PaperPuzzle
+from seal_stencil import SealStencil
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
@@ -14,8 +14,8 @@ from ui import LIGHT, MUTED, frame, panel
 LABELS = {
     "shift-log": ("서쪽 서가", "교대 메모 읽기"),
     "door-log": ("중앙 서가", "문 개폐 기록 읽기"),
-    "seal-copy": ("동쪽 서가", "봉인 조각 찾기"),
-    "shipment-ledger": ("야간 반출 장부", "장부 조립하기"),
+    "seal-copy": ("동쪽 서가", "봉인 사본 확인"),
+    "shipment-ledger": ("야간 반출 장부", "도장 검증하기"),
     "star-drawer": ("별 표식 서랍", "서랍 조사"),
     "supplies": ("입구 보급함", "보급함 열기"),
     "gallery-map": ("입구 보관함", "도면 조사"),
@@ -33,12 +33,7 @@ class Gallery(CampaignRoom):
 
     def __init__(self, previous):
         super().__init__(previous, Archive("gallery"), Campaign())
-        self.ledger_paper = PaperPuzzle("찢어진 반출 장부", (
-            PaperPiece("반출 장부", "야간 운반 건"),
-            PaperPiece("교대 메모", "교대 후 통과"),
-            PaperPiece("출입문 기록", "북문 개방"),
-            PaperPiece("봉인 사본", "별 표식"),
-        ), (1, 3, 0, 2))
+        self.stencil = SealStencil()
         self.solved = self.permit = False
         self.check = "closed"
         self.check_time = 0
@@ -62,10 +57,6 @@ class Gallery(CampaignRoom):
             guard.delay = 2
         self.notify("기밀문서 확보 · 비상열쇠를 찾고 동쪽 문으로 나가자.")
 
-    def close_panels(self):
-        super().close_panels()
-        self.ledger_paper.cancel_pick()
-
     def objective(self):
         if self.rehearsal:
             return "동쪽 비상문으로 탈출" if self.returning else "북문으로 기밀문서고 진입"
@@ -76,8 +67,8 @@ class Gallery(CampaignRoom):
         if self.room.north_gate_open:
             return "북문으로 기밀문서고 진입"
         if not self.solved:
-            found = len(self.ledger_paper.found)
-            return "야간 장부 조립하기" if found == 4 else f"반출 장부 조각 모으기  {found} / 4"
+            found = len(self.stencil.found)
+            return "야간 장부에서 도장 검증하기" if found == 3 else f"검증 표식 조사  {found} / 3"
         if not self.permit:
             return "별 표식 서랍에서 승인서 회수"
         return {"closed": "북문에 승인서 제시", "waiting": "북문 옆 사물함에 숨어 검문 통과",
@@ -103,25 +94,24 @@ class Gallery(CampaignRoom):
             self.read("감시회랑 도면", "누군가 서쪽 서가에 메모를 붙여 두었다.",
                       "Caps Lock으로 확인한다. 발소리를 줄이려면 Shift를 누른 채 걷자.")
         elif name == "shift-log":
-            self.ledger_paper.found.add(1)
-            lines = ("교대가 끝난 뒤 허가 없이 수레가 한 대 지나갔다.", "메모 뒤에 반출 장부 조각이 붙어 있다.")
+            self.stencil.found.add(0)
+            lines = ("교대 직후 수레 한 대가 무단 통과했다.", "검증판 1번 창은 교대 확인 도장의 원형 자국에 맞춘다.")
             self.record("gallery-shift", "교대 메모", lines)
             self.read("교대 메모", *lines)
         elif name == "door-log":
-            self.ledger_paper.found.add(2)
-            lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "기록 사이에 끼워진 반출 장부 조각을 챙겼다.")
+            self.stencil.found.add(1)
+            lines = ("교대 뒤 운반용으로 열린 곳은 북문뿐이었다.", "검증판 2번 창에는 북문 도장의 사각형이 들어간다.")
             self.record("gallery-doors", "문 개폐 기록", lines)
             self.read("문 개폐 기록", *lines)
         elif name == "seal-copy":
-            self.ledger_paper.found.add(3)
-            lines = ("서가에 떨어진 봉인 사본에서 반출 장부 조각을 찾았다.", "찢긴 가장자리에는 별 표식이 남아 있다.")
+            self.stencil.found.add(2)
+            lines = ("검증판 3번 창은 봉인 사본의 삼각형에 맞춘다.", "세 확인 자국을 겹치면 원래 반출 도장이 드러난다.")
             self.record("gallery-seal", "봉인 사본", lines)
             self.read("봉인 사본", *lines)
         elif name == "shipment-ledger":
             if self.solved:
-                self.read("야간 반출 장부", "별 표식이 있는 기록을 복원했다. 동쪽의 별 표식 서랍을 확인하자.")
+                self.read("야간 반출 장부", "별 모양 반출 도장을 확인했다. 동쪽의 별 표식 서랍을 조사하자.")
             else:
-                self.ledger_paper.found.add(0)
                 self.open_special("ledger", "")
         elif name == "star-drawer":
             if self.permit:
@@ -217,38 +207,43 @@ class Gallery(CampaignRoom):
         self.ending_scene = None
         self.complete_time = 0.9
 
-    def handle_key(self, key):
-        if self.special == "ledger" and key in (p.SDLK_ESCAPE, p.SDLK_j):
-            self.ledger_paper.cancel_pick()
-        return super().handle_key(key)
+    def stencil_x(self):
+        return 24 if self.reporter.x > 835 else 1256 - self.stencil.SIZE
 
     def special_key(self, key):
         if self.special == "ledger":
-            self.ledger_paper.key(key)
-            self.finish_ledger_paper()
+            if key == p.SDLK_e:
+                self.verify_stencil()
+            else:
+                self.stencil.key(key)
+                self.prompt = ""
 
-    def finish_ledger_paper(self):
-        if self.special != "ledger" or not self.ledger_paper.solved:
+    def verify_stencil(self):
+        if len(self.stencil.found) < 3:
+            self.prompt = "서가에서 검증 표식 세 개를 확인해야 한다."
+            return
+        if not self.stencil.aligned:
+            self.prompt = "검증판의 방향이나 위치를 바꿔 보자."
             return
         self.solved = True
         self.targets["star-drawer"].enabled = True
         self.special = None
-        self.record("gallery-deduction", "복원한 반출 장부", ("교대 후 북문을 지난 수레에 별 표식이 붙어 있었다.",))
-        self.read("복원한 반출 장부", "허가 없이 북문을 지난 수레에는 별 표식이 있었다.",
+        self.record("gallery-deduction", "별 도장 반출 기록", ("교대 후 북문을 지난 수레에 별 도장이 찍혀 있었다.",))
+        self.read("별 도장 반출 기록", "허가 없이 북문을 지난 수레에는 별 도장이 찍혀 있었다.",
                   "동쪽의 별 표식 서랍에서 북문 승인서를 찾자.")
 
     def handle_pointer(self, event):
         if self.handle_bag_click(event):
             return
-        if self.special == "ledger":
-            self.ledger_paper.pointer(event, self.reporter.x)
-            self.finish_ledger_paper()
+        if self.special == "ledger" and event.type == p.SDL_MOUSEBUTTONDOWN:
+            if self.stencil.pointer(event, self.stencil_x()):
+                self.verify_stencil()
+            else:
+                self.prompt = ""
 
     def draw_modal(self):
         if self.special == "ledger":
-            hint = ("조각 네 개를 맞추면 반출 기록을 읽을 수 있다." if len(self.ledger_paper.found) == 4
-                    else "아직 찾지 못한 반출 장부 조각이 있다.")
-            self.ledger_paper.draw(self.ui, self.reporter.x, hint=hint)
+            self.stencil.draw(self.ui, self.stencil_x(), self.prompt)
             return True
         return super().draw_modal()
 
@@ -273,7 +268,7 @@ class Gallery(CampaignRoom):
         return labels
 
     def map_hints(self):
-        return {"shift-log": "서가에 붙은 메모"} if 1 not in self.ledger_paper.found else {}
+        return {"shift-log": "서가에 붙은 메모"} if 0 not in self.stencil.found else {}
 
     def bonus_records(self):
         return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
