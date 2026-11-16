@@ -103,7 +103,7 @@ class Archive:
             self.layout["locker"], *self.layout.get("stations", [])) if "footprint" in data)
         self.targets.sort(key=lambda item: item.y)
         self.patrol = self.layout["patrol"]
-        self.full_patrol = self.layout["fullPatrol"]
+        self.full_patrol = self.layout.get("fullPatrol", self.patrol)
 
     @staticmethod
     def load_point(name, data, point_type=InteractionPoint):

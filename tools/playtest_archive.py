@@ -146,10 +146,12 @@ class Replay:
         assert self.game.reporter.hidden and not self.game.guard.known_locker
         self.snap("08-hidden")
         guard = self.game.guard
-        self.until(lambda: guard.x < 260 and guard.y > 650 and guard.direction == "left")
+        self.until(lambda: guard.state == "patrol" and 235 < guard.x < 365
+                   and guard.y > 720 and guard.direction == "right")
         self.snap("09-patrol-passes-locker")
         self.press(p.SDLK_j); self.snap("10-notebook-in-locker"); self.press(p.SDLK_j)
-        self.until(lambda: guard.y < 410 and guard.x > 1080 and guard.direction == "right")
+        self.until(lambda: guard.state == "patrol" and guard.y < 500
+                   and guard.x > 1430 and guard.direction == "down")
         self.press(p.SDLK_e)
         self.investigate((970, 409)); self.snap("11-informer-note")
         self.press(p.SDLK_1); self.press(p.SDLK_r); self.hold(1.5); self.snap("12-uv-revealed")

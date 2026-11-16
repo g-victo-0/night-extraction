@@ -88,19 +88,30 @@ class ArchiveProgressTests(unittest.TestCase):
         guard = self.game.guard
         self.assertTrue(guard.active)
         before = guard.x, guard.y
+        route = guard.route
+        next_waypoint = guard.route_index
         self.interact(1240, 569)
         self.assertEqual((guard.x, guard.y), before)
+        self.assertEqual(guard.route, route)
+        self.assertEqual(guard.route_index, next_waypoint)
         self.assertEqual(guard.state, "search")
         self.assertEqual(guard.last_seen, (1240, 569))
 
     def test_intro_patrol_leaves_time_to_read_first_note(self):
         self.interact(835, 409)
+        guard = self.game.guard
+        positions = []
         for _ in range(1200):
             self.game.update(0.05, 0, 0)
+            positions.append((guard.x, guard.y))
         self.assertFalse(self.game.caught)
         self.assertIsNotNone(self.game.reading)
-        self.assertFalse(self.game.guard.full_duty)
-        self.assertGreater(self.game.guard.y, 650)
+        xs, ys = zip(*positions)
+        self.assertLess(min(xs), 180)
+        self.assertGreater(max(xs), 1450)
+        self.assertLess(min(ys), 220)
+        self.assertGreater(max(ys), 725)
+        self.assertTrue(all(not self.game.room.blocks(x, y) for x, y in positions))
 
     def test_retry_keeps_found_and_placed_fragments(self):
         paper = self.game.archive_paper

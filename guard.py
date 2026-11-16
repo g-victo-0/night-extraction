@@ -31,13 +31,13 @@ class SightGuard:
         self.full_route = room.full_patrol if route is None else route
         self.route = room.patrol if route is None else route
         self.active = True
-        self.full_duty = False
         self.reset()
 
     def reset(self):
         self.x, self.y = map(float, self.route[0])
-        self.direction = "down" if self.full_duty else "right"
         self.state, self.route_index = "patrol", 1
+        next_x, next_y = self.route[1]
+        self.direction = facing_for(next_x - self.x, next_y - self.y)
         self.suspicion = self.lost_time = self.search_time = 0.0
         self.search_duration = self.SCAN_DURATION
         self.search_stall = self.route_stall = self.locker_stall = self.chase_stall = 0.0
@@ -57,18 +57,16 @@ class SightGuard:
 
     def activate(self):
         self.active = True
-        self.full_duty = True
-        self.route = list(self.full_route)
+        self.route = self.full_route
         self.reset()
 
     def respond_to_noise(self, position):
-        # Expanding the route changes the next checkpoint, without moving the guard.
-        self.full_duty = True
-        self.route = list(self.full_route)
-        if self.state == "patrol":
-            self.route_index = min(range(len(self.route)),
-                                   key=lambda i: math.dist((self.x, self.y), self.route[i]))
-        self.route_index %= len(self.route)
+        if self.route != self.full_route:
+            self.route = self.full_route
+            if self.state == "patrol":
+                self.route_index = min(range(len(self.route)),
+                                       key=lambda i: math.dist((self.x, self.y), self.route[i]))
+            self.route_index %= len(self.route)
         if self.state != "chase":
             self.remember_patrol()
             self.begin_search(position)
