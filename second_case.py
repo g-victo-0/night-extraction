@@ -15,8 +15,8 @@ class Transfer:
 
 TRANSFERS = (
     Transfer("21:10", "동쪽 문", "한 주임"),
-    Transfer("21:20", "정비 통로", "윤 주임"),
-    Transfer("21:30", "동쪽 문", "윤 주임"),
+    Transfer("21:10", "정비 통로", "윤 주임"),
+    Transfer("21:20", "동쪽 문", "윤 주임"),
 )
 DEADLINE = 85.0
 
@@ -28,8 +28,7 @@ class SecondCase:
     evidence: set = field(default_factory=set)
     elapsed: float = 0.0
     identified: bool = False
-    checkpoint: bool = False
-    leading_guard: bool = False
+    checkpoint_wait: float | None = None
 
     @property
     def transfer(self):

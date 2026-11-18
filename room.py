@@ -251,6 +251,7 @@ class Archive:
         # Draw north objects first. A south object then covers the actor behind it.
         actors = [] if reporter.hidden else [reporter]
         actors.extend(guard for guard in guards if guard.active)
+        actors.extend(getattr(self, "extra_actors", ()))
         objects = self.scene_items()
         lit = self.interaction(reporter) if flashlight is not None else None
         for item in sorted([*objects, *actors], key=lambda item: item.y, reverse=True):

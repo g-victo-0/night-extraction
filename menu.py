@@ -12,6 +12,7 @@ from vault import Vault
 from player import Reporter
 from room import WIDTH, Archive
 from restoration import Restoration
+from second_room import SecondRoom
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 
 
@@ -77,7 +78,8 @@ class Application:
     def choices(self):
         if self.screen == "title":
             label = "다시 하기" if self.has_played else "게임 시작"
-            return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+            return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"),
+                    ("second_case", "2부 · 두 번째 반출"), ("exit", "게임 종료"))
         if self.screen == "game_over":
             return (("retry", "다시 시도"), ("title", "타이틀로"))
         if self.screen == "pause":
@@ -89,7 +91,7 @@ class Application:
     def buttons(self):
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
-            return [(76, 342 - i * 59, 295, 49) for i in range(4)]
+            return [(76, 355 - i * 52, 295, 43) for i in range(len(self.choices()))]
         if self.screen == "game_over":
             x = self.failure_menu_x()
             return [(x, 279 - i * 58, 275, 48) for i in range(2)]
@@ -166,6 +168,9 @@ class Application:
         elif action == "new_game":
             self.archive = self.game = Game()
             self.has_played = True
+            self.show("play")
+        elif action == "second_case":
+            self.game = SecondRoom()
             self.show("play")
         elif action == "resume":
             self.show(self.paused_screen)
