@@ -21,6 +21,7 @@ class Courier(SightGuard):
         self.path = Navigator(room).path(start, destination)
         self.destination = destination
         self.arrived = False
+        self.trail = [start]
 
     def walk(self, dt):
         budget = 45 * dt
@@ -47,6 +48,8 @@ class Courier(SightGuard):
         self.x, self.y = self.x + dx, self.y + dy
         self.distance += step
         self.moving = True
+        if math.dist(self.trail[-1], (self.x, self.y)) >= 14 or step == distance:
+            self.trail.append((self.x, self.y))
 
 class SecondRoom(Gallery):
     north_destination = return_destination = None
@@ -67,14 +70,21 @@ class SecondRoom(Gallery):
         "south-passage": ("남쪽 정비 통로", "조용히 탈출"),
     }
 
-    def __init__(self, seed=None, target=None):
+    def __init__(self, seed=None, target=None, *, previous=None):
         super().__init__(Game(seed=seed))
+        if previous is not None:
+            self.progress, self.journal, self.run_stats = previous.progress, previous.journal, previous.run_stats
+            self.rehearsal = previous.rehearsal
+            self.flashlight_on = previous.flashlight_on
+            self.selected_slot = previous.selected_slot
         self.case2 = SecondCase(random.Random(seed).randrange(len(TRANSFERS))
                                 if target is None else target)
         self.room.name = "감시회랑 · 두 번째 반출"
         self.room.map_collected = True
         self.choice = 0
         self.result = None
+        self.echo_on = False
+        self.echo_time = 0.0
         self.original_stash = self.STASHES[self.case2.target]
         stash = self.targets[self.original_stash]
         self.courier = Courier(self.room, (stash.x, stash.y - 46))
@@ -84,9 +94,17 @@ class SecondRoom(Gallery):
         self.targets["south-passage"] = self.room.south_passage
         for item in self.room.targets:
             item.enabled = item.name in self.LABELS
-        self.read("두 번째 반출", "직원이 곧 원본 장부를 옮긴다. 미행하거나 두 기록을 대조하자.",
+        self.read("후속 취재 · 두 번째 반출", "첫 문서에서 다음 반출 계획을 알아냈다. 밤이 끝나기 전에 돌아왔다.",
+                  "직원이 곧 원본 장부를 옮긴다. T로 지나간 발자취를 다시 볼 수 있다.",
                   "원본이 사라져도 중앙 서가 하단에 사본이 남는다.",
                   "증거를 챙겨 동쪽 출구 또는 남쪽 정비 통로로 나간다.")
+
+    def handle_key(self, key):
+        if key == p.SDLK_t and not (self.modal_open or self.stage_complete or self.caught):
+            self.echo_on = not self.echo_on
+            self.echo_time = 0.0
+            return True
+        return super().handle_key(key)
 
     def interaction_text(self, item):
         return self.LABELS[item.name]
@@ -184,6 +202,7 @@ class SecondRoom(Gallery):
     def update(self, dt, horizontal, vertical):
         if self.result is None and not self.caught:
             if not self.modal_open:
+                self.echo_time += dt
                 if self.case2.checkpoint_wait is not None:
                     self.case2.checkpoint_wait = max(0, self.case2.checkpoint_wait - dt)
                 self.case2.elapsed += dt
@@ -211,12 +230,47 @@ class SecondRoom(Gallery):
 
     def floor_effect(self):
         super().floor_effect()
+        if self.echo_on:
+            self.draw_echo()
         if self.room.extra_actors and "original" not in self.case2.evidence:
             c = self.courier
             self.ui.small.draw(c.x * SCALE, c.y * SCALE + 51, "운반 직원", LIGHT, "center")
 
+    def draw_echo(self):
+        trail = self.courier.trail
+        renderer = p.clear_canvas.__globals__["renderer"]
+        p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_BLEND)
+        for left, right in zip(trail, trail[1:]):
+            ax, ay = round(left[0] * SCALE), 720 - round(left[1] * SCALE)
+            bx, by = round(right[0] * SCALE), 720 - round(right[1] * SCALE)
+            p.SDL_SetRenderDrawColor(renderer, 26, 225, 239, 70)
+            for offset in (-2, -1, 0, 1, 2):
+                p.SDL_RenderDrawLine(renderer, ax, ay + offset, bx, by + offset)
+            p.SDL_SetRenderDrawColor(renderer, 152, 253, 255, 230)
+            p.SDL_RenderDrawLine(renderer, ax, ay, bx, by)
+        p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_NONE)
+        glow = (120, 250, 247)
+        for i, (x, y) in enumerate(trail):
+            if i % 5 == 0:
+                panel(round(x * SCALE) - 3, round(y * SCALE) - 3, 6, 6, glow, 155)
+        if len(trail) > 1:
+            index = (self.echo_time * 19) % (len(trail) - 1)
+            a, b = trail[int(index):int(index) + 2]
+            f = index % 1
+            x, y = (round((v + (w - v) * f) * SCALE) for v, w in zip(a, b))
+            panel(x - 11, y - 7, 22, 14, glow, 62)
+            panel(x - 6, y - 4, 12, 8, glow, 235)
+
+    def draw(self):
+        super().draw()
+        if not (self.modal_open or self.stage_complete or self.caught):
+            frame(506, 610, 268, 32, (12, 38, 47))
+            self.ui.small.draw(640, 627, "T  반출 흔적 재현 · 켜짐" if self.echo_on else "T  반출 흔적 재현",
+                               (152, 253, 255), "center")
+
     def retry(self):
         super().retry()
+        self.echo_on = False
         if self.case2.checkpoint_wait is not None:
             self.case2.checkpoint_wait = None
 

@@ -5,6 +5,8 @@ from unittest.mock import patch
 import pico2d as p
 
 from menu import Application
+from gallery import Gallery
+from game import Game
 from navigation import Navigator
 from second_case import DEADLINE, TRANSFERS, SecondCase
 from second_room import SecondRoom
@@ -48,12 +50,26 @@ class SecondCaseTests(unittest.TestCase):
             self.assertTrue(room.courier.arrived)
             self.approach(room, room.original_stash)
 
-    def test_original_and_signature_can_escape_through_maintenance_route(self):
+    def test_main_campaign_continues_into_followup_and_then_ends(self):
         app = Application(SimpleNamespace(brightness=1))
-        app.selected = next(i for i, row in enumerate(app.choices()) if row[0] == "second_case")
+        self.assertEqual([action for action, _ in app.choices()],
+                         ["new_game", "controls", "settings", "exit"])
         app.activate()
+        archive = app.game
+        self.assertIsInstance(archive, Game)
+        gallery = app.game = app.gallery = Gallery(archive)
+        gallery.campaign.documents = gallery.campaign.key = True
+        self.approach(gallery, "escape-door")
+        self.key(app, p.SDLK_e)
+        self.assertIsNotNone(gallery.ending_scene)
+        app.update(.1, 0, 0)
+        self.assertIs(app.game, gallery)
+        self.key(app, p.SDLK_SPACE)
+        app.update(.02, 0, 0)
         room = app.game
         self.assertIsInstance(room, SecondRoom)
+        self.assertIs(room.journal, gallery.journal)
+        self.assertIs(room.run_stats, gallery.run_stats)
         self.key(app, p.SDLK_e)
         for target in ("shift-log", "door-log", "shipment-ledger"):
             self.approach(room, target)
@@ -75,6 +91,21 @@ class SecondCaseTests(unittest.TestCase):
         self.assertEqual(room.result, ("비밀 거래와 지시자의 서명 확보", "남쪽 정비 통로"))
         self.key(app, p.SDLK_ESCAPE)
         self.assertEqual(app.screen, "title")
+
+    def test_reconstruction_records_only_distance_already_walked(self):
+        room = SecondRoom(target=1)
+        room.close_panels()
+        initial = room.courier.trail[:]
+        self.assertEqual(len(initial), 1)
+        room.handle_key(p.SDLK_t)
+        self.assertTrue(room.echo_on)
+        room.courier.walk(.8)
+        self.assertGreater(len(room.courier.trail), 1)
+        self.assertNotIn(room.courier.destination, room.courier.trail)
+        room.courier.walk(70)
+        self.assertEqual(room.courier.trail[-1], room.courier.destination)
+        room.handle_key(p.SDLK_t)
+        self.assertFalse(room.echo_on)
 
     def test_expired_original_leaves_a_copy_and_east_exit(self):
         room = SecondRoom(target=1)
