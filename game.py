@@ -66,6 +66,7 @@ class Game:
         self.focus_name = None
         self.focus_time = 0.0
         self.hide_exit = None
+        self.return_pose = None
         self.journal.add("purpose", "기자의 취재 메모", "기부금이 개인 회사로 흘러간다는 제보를 받았다.",
                          "자정에 남문이 잠겼다. 북쪽 복원실로 나갈 길을 찾아야 한다.",
                          "WASD 이동 · E 조사 · 1번 손전등 · R 켜기/끄기")
@@ -233,6 +234,8 @@ class Game:
         self.focus_name, self.focus_time = None, 0.0
 
     def complete(self, destination):
+        if destination in FORWARD_DESTINATIONS + BACKTRACK_DESTINATIONS:
+            self.return_pose = (self.reporter.x, self.reporter.y, self.reporter.direction)
         self.stage_complete = True
         self.next_room = destination
         self.complete_time = (FORWARD_DURATION if destination in FORWARD_DESTINATIONS
@@ -255,6 +258,9 @@ class Game:
         if from_north:
             gate = self.room.north_door
             gate.open_amount = 1
+        if self.return_pose is not None:
+            self.reporter.x, self.reporter.y, self.reporter.direction = self.return_pose
+        elif from_north:
             self.reporter.x, self.reporter.y = self.room.layout.get("returnSpawn", (gate.x, gate.y - 43))
             self.reporter.direction = "down"
         else:
@@ -382,9 +388,11 @@ class Game:
             end = self.reporter.x, self.reporter.y
             if self.north_destination and self.room.crossed_north_gate(start, end):
                 self.complete(self.north_destination)
+                self.return_pose = (*start, self.reporter.direction)
                 return
             if self.return_destination and self.room.crossed_south_passage(start, end):
                 self.complete(self.return_destination)
+                self.return_pose = (*start, self.reporter.direction)
                 return
         if self.update_guards(dt):
             self.fail("경비에게 발각됐다")
