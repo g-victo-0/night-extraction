@@ -22,7 +22,7 @@ class OperationScene:
         title, caption = {
             "arrival": ("원본 장부 반출", "운반 직원을 따라가거나 T로 지나간 흔적을 재현한다."),
             "missing": ("원본이 사라졌다", "보관함 수색과 동쪽 출구 검문이 시작된다."),
-            "blackout": ("정비 전원 차단", "비상등 아래에서 경비의 손전등을 피해 이동한다."),
+            "blackout": ("정비 전원 차단", "어둠 속에서 경비의 손전등을 피해 이동한다."),
         }[self.kind]
         x, y = self.position
         pulse = math.sin(math.pi * self.time / self.DURATION)

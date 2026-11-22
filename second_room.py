@@ -367,8 +367,8 @@ class SecondRoom(Gallery):
             self.ui.small.draw(640, 627, "T  반출 흔적 재현 · 켜짐" if self.echo_on else "T  반출 흔적 재현",
                                (152, 253, 255), "center")
             if self.blackout:
-                frame(1016, 610, 240, 32, (43, 19, 23))
-                self.ui.small.draw(1136, 627, "비상 조명 · 전원 차단", (255, 176, 128), "center")
+                frame(1016, 610, 240, 32, (17, 27, 36))
+                self.ui.small.draw(1136, 627, "정전 · 경비 손전등 주의", (190, 207, 218), "center")
 
     def retry(self):
         self.close_operation()
