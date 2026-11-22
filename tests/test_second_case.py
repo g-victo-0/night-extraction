@@ -124,7 +124,84 @@ class SecondCaseTests(unittest.TestCase):
         room.investigate()
         self.assertIsNone(room.result)
         room.rehearsal = True
+        room.arrival_pending = False
         for _ in range(41):
             room.update(.1, 0, 0)
         room.investigate()
         self.assertEqual(room.result, ("반출 사본 확보 · 지시자 확인 보류", "동쪽 출구"))
+
+    def test_introduction_is_skippable_and_does_not_consume_deadline(self):
+        app = Application(SimpleNamespace(brightness=1))
+        room = app.game = SecondRoom(target=0)
+        app.show("play")
+        room.close_panels()
+        app.update(.05, 0, 0)
+        self.assertEqual(room.operation_scene.kind, "arrival")
+        elapsed = room.case2.elapsed
+        position = (room.reporter.x, room.reporter.y)
+        app.update(1, 1, 0)
+        self.assertEqual(room.case2.elapsed, elapsed)
+        self.assertEqual((room.reporter.x, room.reporter.y), position)
+        self.key(app, p.SDLK_ESCAPE)
+        self.assertEqual(app.screen, "pause")
+        time = room.operation_scene.time
+        app.update(1, 0, 0)
+        self.assertEqual(room.operation_scene.time, time)
+        self.key(app, p.SDLK_ESCAPE)
+        self.key(app, p.SDLK_SPACE)
+        self.assertIsNone(room.operation_scene)
+
+    def test_power_cabinet_changes_visibility_and_clock_then_restores_them(self):
+        room = SecondRoom(target=1)
+        room.rehearsal = True
+        room.arrival_pending = False
+        room.close_panels()
+        self.approach(room, "junction-box")
+        room.investigate()
+        self.assertTrue(room.blackout)
+        self.assertEqual(room.operation_scene.kind, "blackout")
+        room.handle_key(p.SDLK_SPACE)
+        room.update(.5, 0, 0)
+        self.assertAlmostEqual(room.case2.elapsed, .36)
+        self.assertTrue(all(g.RANGE == 205 for g in room.guards))
+        room.investigate()
+        self.assertFalse(room.blackout)
+        room.update(.5, 0, 0)
+        self.assertAlmostEqual(room.case2.elapsed, .86)
+        self.assertTrue(all(g.RANGE == type(g).RANGE for g in room.guards))
+
+    def test_empty_cart_is_inspected_before_guard_calls_reinforcements(self):
+        room = SecondRoom(target=0)
+        room.arrival_pending = False
+        room.close_panels()
+        room.courier.walk(70)
+        self.approach(room, room.original_stash)
+        room.investigate()
+        self.assertFalse(room.cart.loaded)
+        self.assertTrue(room.inspecting)
+        self.assertFalse(room.discovered)
+        self.assertIsNone(room.reserve)
+        room.rehearsal = True
+        room.guard.x, room.guard.y = room.courier.destination
+        room.guard.delay = 10
+        for _ in range(13):
+            room.update(.1, 0, 0)
+        self.assertTrue(room.discovered)
+        self.assertTrue(room.campaign.alarm)
+        self.assertIsNotNone(room.reserve)
+        self.assertEqual(room.operation_scene.kind, "missing")
+        self.assertEqual(room.reserve.last_seen, (1506, 470))
+
+    def test_retry_resumes_unfinished_stash_inspection(self):
+        room = SecondRoom(target=1)
+        room.close_panels()
+        room.courier.walk(70)
+        self.approach(room, room.original_stash)
+        room.investigate()
+        room.inspection_time = .5
+        room.caught = True
+        room.retry()
+        self.assertEqual(room.inspection_time, 0)
+        self.assertEqual(room.guard.state, "search")
+        self.assertEqual(room.guard.last_seen, room.courier.destination)
+        self.assertFalse(room.cart.loaded)

@@ -93,3 +93,22 @@ def alarm_lighting(room, elapsed, strength=1):
             lamp_x = x + side * 81
             diffuse_glow(lamp_x, y + direction * 28, 115, (233, 112, 55), opacity)
             diffuse_glow(lamp_x, y, 28, (255, 180, 95), opacity)
+
+
+def blackout_lighting(room, elapsed, reporter, guards, *, flashlight=False):
+    """Dim the world, not the HUD; keep moving searchlights and emergency lamps."""
+    from ui import panel
+    panel(0, 0, 1280, 720, (3, 9, 23), 122)
+    for x, y in ((180, 740), (835, 780), (1490, 740), (835, 155)):
+        pulse = .5 + .5 * math.sin(elapsed * 4.3 + x / 220)
+        diffuse_glow(x, y, 200, (246, 54, 40), round(50 + pulse * 70))
+        panel(x * SCALE - 5, y * SCALE, 10, 5, (255, 107, 79), 230)
+    for guard in guards:
+        if guard.active:
+            dx, dy = DIRECTIONS[guard.direction]
+            light_fan((guard.x, guard.y), math.atan2(dy, dx), math.radians(19),
+                      min(240, guard.RANGE), room, (253, 230, 170), 120, rim_alpha=7)
+    if flashlight and not reporter.hidden:
+        dx, dy = DIRECTIONS[reporter.direction]
+        light_fan((reporter.x, reporter.y), math.atan2(dy, dx), math.radians(30),
+                  310, room, (193, 226, 243), 65, rim_alpha=0)

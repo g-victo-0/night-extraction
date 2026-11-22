@@ -110,6 +110,8 @@ class Application:
         self.show("title")
 
     def close_cinematics(self):
+        if isinstance(self.game, SecondRoom):
+            self.game.close_operation()
         if self.capture is not None:
             self.capture.close()
             self.capture = None

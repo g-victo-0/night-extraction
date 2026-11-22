@@ -260,6 +260,9 @@ class Archive:
                 continue
             focused = lit and abs(item.x - lit.x) < 64 and abs(item.y - lit.y) < 80
             draw_tinted(item.image, LIT_FURNITURE_TINT if focused else FURNITURE_TINT, item.draw)
+        atmosphere = getattr(self, "draw_atmosphere", None)
+        if atmosphere is not None:
+            atmosphere(reporter, guards)
 
     def draw_overview(self, offset_x, offset_y, width):
         scale = width / WIDTH

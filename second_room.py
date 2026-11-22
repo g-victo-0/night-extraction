@@ -1,6 +1,8 @@
-"""A second, independent surveillance-gallery mission."""
+"""Follow-up investigation reached through the main campaign."""
 import math
 import random
+import copy
+from ctypes import byref, c_uint8
 
 import pico2d as p
 
@@ -9,8 +11,11 @@ from direction import facing_for
 from game import Game
 from navigation import Navigator
 from guard import SightGuard
-from room import SCALE
+from room import ASSETS, SCALE, InteractionPoint
 from second_case import DEADLINE, TRANSFERS, SecondCase
+from transport_cart import TransportCart
+from operation_scene import OperationScene
+from effects import blackout_lighting
 from ui import LIGHT, MUTED, frame, panel
 
 
@@ -68,6 +73,7 @@ class SecondRoom(Gallery):
         "wall-locker": ("벽면 사물함", "숨기"),
         "escape-door": ("동쪽 출구", "경비 통과 후 탈출"),
         "south-passage": ("남쪽 정비 통로", "조용히 탈출"),
+        "junction-box": ("정비 전원함", "조명 전원 차단 / 복구"),
     }
 
     def __init__(self, seed=None, target=None, *, previous=None):
@@ -85,11 +91,25 @@ class SecondRoom(Gallery):
         self.result = None
         self.echo_on = False
         self.echo_time = 0.0
+        self.operation_scene = None
+        self.arrival_pending = True
+        self.blackout = False
+        self.light_time = 0.0
+        self.inspecting = False
+        self.inspection_time = 0.0
+        self.discovered = False
         self.original_stash = self.STASHES[self.case2.target]
         stash = self.targets[self.original_stash]
         self.courier = Courier(self.room, (stash.x, stash.y - 46))
         assert self.courier.path
-        self.room.extra_actors = [self.courier]
+        self.cart = TransportCart(self.courier)
+        self.room.extra_actors = [self.courier, self.cart]
+        self.room.draw_atmosphere = self.draw_atmosphere
+        power_box = InteractionPoint("junction-box", 220, 552, 58, 60,
+                                     p.load_image(str(ASSETS / "props/restoration-switch-cabinet.png")))
+        self.room.stations.append(power_box)
+        self.room.targets.append(power_box)
+        self.targets[power_box.name] = power_box
         self.room.targets.append(self.room.south_passage)
         self.targets["south-passage"] = self.room.south_passage
         for item in self.room.targets:
@@ -99,7 +119,25 @@ class SecondRoom(Gallery):
                   "원본이 사라져도 중앙 서가 하단에 사본이 남는다.",
                   "증거를 챙겨 동쪽 출구 또는 남쪽 정비 통로로 나간다.")
 
+    @property
+    def modal_open(self):
+        return bool(super().modal_open or getattr(self, "operation_scene", None))
+
+    def close_operation(self):
+        if self.operation_scene is not None:
+            self.operation_scene.close()
+            self.operation_scene = None
+
+    def start_operation(self, kind, position):
+        self.close_operation()
+        self.reporter.stop()
+        self.operation_scene = OperationScene(kind, position)
+
     def handle_key(self, key):
+        if self.operation_scene is not None:
+            if key == p.SDLK_SPACE:
+                self.close_operation()
+            return True
         if key == p.SDLK_t and not (self.modal_open or self.stage_complete or self.caught):
             self.echo_on = not self.echo_on
             self.echo_time = 0.0
@@ -120,6 +158,8 @@ class SecondRoom(Gallery):
         return f"원본 반출까지 {math.ceil(DEADLINE-case.elapsed)}초 · 직원 미행 또는 기록 대조"
 
     def investigate(self):
+        if self.operation_scene is not None:
+            return
         item = self.room.interaction(self.reporter)
         if item is None:
             return
@@ -141,6 +181,13 @@ class SecondRoom(Gallery):
         elif key == "emergency-key":
             case.evidence.add("copy")
             self.notify("반출 사본 확보")
+        elif key == "junction-box":
+            self.blackout = not self.blackout
+            if self.blackout:
+                self.start_operation("blackout", (item.x, item.y))
+                self.notify("정전 · 경비 수색 범위 축소 / 원본 반출까지 시간이 더 걸린다")
+            else:
+                self.notify("조명 전원 복구")
         elif key in self.STASHES:
             if "original" in case.evidence and key == self.original_stash:
                 self.notify("원본은 이미 확보했다.")
@@ -153,11 +200,11 @@ class SecondRoom(Gallery):
                 self.notify("아직 운반 직원이 도착하지 않았다.")
             else:
                 case.evidence.add("original")
-                self.notify("원본 장부 확보 · 경비가 빈 보관함을 수색한다")
-                self.reinforcement()
-                if self.hearing_guard:
-                    self.hearing_guard.investigate_sound((self.reporter.x, self.reporter.y), lure=True)
-                self.reserve.investigate_sound((1506, 470), lure=True)
+                self.cart.loaded = False
+                self.inspecting = True
+                self.guard.begin_search(self.courier.destination, duration=12)
+                self.guard.delay = 2.0
+                self.notify("원본 장부 확보 · 경비가 보관함을 확인하러 온다")
         elif key == "wall-locker":
             self.hide_in_locker()
         elif key == "bell":
@@ -200,17 +247,49 @@ class SecondRoom(Gallery):
                 self.prompt = "시각과 출입문이 모두 일치하는 행을 고르자."
 
     def update(self, dt, horizontal, vertical):
+        if self.operation_scene is not None:
+            self.light_time += dt
+            if self.operation_scene.update(dt):
+                self.close_operation()
+            return
         if self.result is None and not self.caught:
             if not self.modal_open:
+                if self.arrival_pending:
+                    self.arrival_pending = False
+                    self.start_operation("arrival", (self.courier.x, self.courier.y))
+                    return
+                self.light_time += dt
                 self.echo_time += dt
                 if self.case2.checkpoint_wait is not None:
                     self.case2.checkpoint_wait = max(0, self.case2.checkpoint_wait - dt)
-                self.case2.elapsed += dt
+                self.case2.elapsed += dt * (.72 if self.blackout else 1.0)
                 if self.case2.original_available:
                     self.courier.walk(dt)
                 else:
                     self.room.extra_actors.clear()
             super().update(dt, horizontal, vertical)
+            if self.inspecting and not (self.modal_open or self.caught or self.discovered):
+                if math.dist((self.guard.x, self.guard.y), self.courier.destination) < 70:
+                    self.inspection_time += dt
+                    if self.inspection_time >= 1.2:
+                        self.discovered = True
+                        self.campaign.alarm = True
+                        self.reinforcement()
+                        self.reserve.begin_search((1506, 470), duration=8)
+                        self.guard.delay = 2.0
+                        self.start_operation("missing", self.courier.destination)
+                else:
+                    self.inspection_time = 0.0
+
+    def update_guards(self, dt):
+        for guard in self.guards:
+            guard.RANGE = 205 if self.blackout else type(guard).RANGE
+        return super().update_guards(dt)
+
+    def draw_atmosphere(self, reporter, guards):
+        if self.blackout:
+            blackout_lighting(self.room, self.light_time, reporter, guards,
+                              flashlight=self.flashlight_on)
 
     def draw_modal(self):
         if self.special != "transfer":
@@ -235,6 +314,9 @@ class SecondRoom(Gallery):
         if self.room.extra_actors and "original" not in self.case2.evidence:
             c = self.courier
             self.ui.small.draw(c.x * SCALE, c.y * SCALE + 51, "운반 직원", LIGHT, "center")
+        if self.inspecting and not self.discovered and self.inspection_time:
+            guard = self.guard
+            self.ui.small.draw(guard.x * SCALE, guard.y * SCALE + 56, "장부가 없다...?", (255, 186, 125), "center")
 
     def draw_echo(self):
         trail = self.courier.trail
@@ -259,20 +341,49 @@ class SecondRoom(Gallery):
             f = index % 1
             x, y = (round((v + (w - v) * f) * SCALE) for v, w in zip(a, b))
             panel(x - 11, y - 7, 22, 14, glow, 62)
-            panel(x - 6, y - 4, 12, 8, glow, 235)
+            ghost = copy.copy(self.courier)
+            ghost.x, ghost.y = x / SCALE, y / SCALE
+            ghost.direction = facing_for(b[0] - a[0], b[1] - a[1])
+            ghost.moving, ghost.distance = True, self.echo_time * 100
+            texture = ghost.image.texture
+            red, green, blue, alpha = (c_uint8() for _ in range(4))
+            p.SDL_GetTextureColorMod(texture, byref(red), byref(green), byref(blue))
+            p.SDL_GetTextureAlphaMod(texture, byref(alpha))
+            try:
+                p.SDL_SetTextureColorMod(texture, 72, 249, 255)
+                p.SDL_SetTextureAlphaMod(texture, 130)
+                ghost.draw()
+            finally:
+                p.SDL_SetTextureColorMod(texture, red.value, green.value, blue.value)
+                p.SDL_SetTextureAlphaMod(texture, alpha.value)
 
     def draw(self):
+        if self.operation_scene is not None:
+            self.operation_scene.draw(self)
+            return
         super().draw()
         if not (self.modal_open or self.stage_complete or self.caught):
             frame(506, 610, 268, 32, (12, 38, 47))
             self.ui.small.draw(640, 627, "T  반출 흔적 재현 · 켜짐" if self.echo_on else "T  반출 흔적 재현",
                                (152, 253, 255), "center")
+            if self.blackout:
+                frame(1016, 610, 240, 32, (43, 19, 23))
+                self.ui.small.draw(1136, 627, "비상 조명 · 전원 차단", (255, 176, 128), "center")
 
     def retry(self):
+        self.close_operation()
         super().retry()
         self.echo_on = False
+        if self.inspecting and not self.discovered:
+            self.inspection_time = 0.0
+            self.guard.begin_search(self.courier.destination, duration=12)
         if self.case2.checkpoint_wait is not None:
             self.case2.checkpoint_wait = None
+
+    def handle_pointer(self, event):
+        if self.operation_scene is not None:
+            return
+        super().handle_pointer(event)
 
     def draw_results(self):
         title, route = self.result
