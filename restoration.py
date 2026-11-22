@@ -8,6 +8,7 @@ from map_geometry import feet_overlap
 from power_trace import PowerTrace
 from room import Archive, SCALE
 from ui import DARK, GOLD, LIGHT, MUTED, frame, heading_rule, panel
+from effects import blackout_lighting
 
 NOTES = (
     "차단기의 시작점부터 모든 회색 단자를 지나 도착점에 이을 것.",
@@ -48,6 +49,10 @@ class Workshop(Archive):
 
     def trap_at(self, x, y):
         return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
+
+    def draw_atmosphere(self, reporter, guards):
+        if not self.power:
+            blackout_lighting(self, self.pulse, reporter, guards)
 
     def draw_floor_details(self):
         for left, bottom, right, top in self.layout["hazards"]:
