@@ -20,7 +20,7 @@ class OperationScene:
     def draw(self, game):
         from room import SCALE
         title, caption = {
-            "arrival": ("원본 장부 반출", "운반 직원을 따라가거나 T로 지나간 흔적을 재현한다."),
+            "arrival": ("증거가 사라지기 전에", "기록을 대조해 원본을 찾고, 경비의 회수보다 먼저 움직인다."),
             "missing": ("원본이 사라졌다", "보관함 수색과 동쪽 출구 검문이 시작된다."),
             "blackout": ("정비 전원 차단", "어둠 속에서 경비의 손전등을 피해 이동한다."),
         }[self.kind]

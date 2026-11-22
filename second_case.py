@@ -28,6 +28,7 @@ class SecondCase:
     evidence: set = field(default_factory=set)
     elapsed: float = 0.0
     identified: bool = False
+    recovered: bool = False
     checkpoint_wait: float | None = None
 
     @property
@@ -36,11 +37,11 @@ class SecondCase:
 
     @property
     def original_available(self):
-        return self.elapsed < DEADLINE
+        return not self.recovered
 
     def clue(self, key):
         value = getattr(self.transfer, key)
-        return f"원본을 옮긴 반출 건: {value}"
+        return f"문서 회수 기록: {value}"
 
     def submit(self, index):
         if not {"time", "door"} <= self.clues:
