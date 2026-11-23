@@ -12,7 +12,6 @@ from vault import Vault
 from player import Reporter
 from room import WIDTH, Archive
 from restoration import Restoration
-from second_room import SecondRoom
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 
 
@@ -30,7 +29,6 @@ CONTROLS = (
     ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
     ("Esc / Q", "일시정지·계속 / 열린 창 닫기"),
     ("F1", "리허설 켜기 / 끄기 · 무적 · 문 잠금 생략"),
-    ("T", "후속 취재에서 경비의 최근 동선 재현"),
 )
 
 
@@ -110,8 +108,6 @@ class Application:
         self.show("title")
 
     def close_cinematics(self):
-        if isinstance(self.game, SecondRoom):
-            self.game.close_operation()
         if self.capture is not None:
             self.capture.close()
             self.capture = None
@@ -298,9 +294,6 @@ class Application:
             if self.game.caught:
                 self.capture = CaptureScene(self.game)
                 self.show("capture")
-            elif (type(self.game) is Gallery and self.game.next_room == "ending"
-                  and self.game.ending_scene is None):
-                self.game = SecondRoom(previous=self.game)
             elif self.game.stage_complete and self.game.transition_ready():
                 self.advance()
         elif self.screen == "capture" and self.capture.update(dt):
