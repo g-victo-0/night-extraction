@@ -12,6 +12,7 @@ from investigation_map import draw_investigation_map
 from player import Reporter
 from room import Archive
 from ui import Interface, frame, panel
+from game_feedback import Feedback
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -49,6 +50,7 @@ class Game:
         self.noise_time = self.boost = 0.0
         self.journal = Journal()
         self.ui = Interface()
+        self.feedback = Feedback()
         self.reading = None
         self.reading_kind = None
         self.dark_document = None
@@ -79,6 +81,7 @@ class Game:
         self.toast, self.toast_time = text, 3.0
 
     def read(self, title, *lines, kind=None):
+        self.feedback.sound("paper")
         self.reading, self.reading_kind = (title, lines), kind
         self.dark_document = None
         self.reporter.stop()
@@ -86,6 +89,8 @@ class Game:
         self.toast_time = 0.0
 
     def record(self, key, title, paragraphs):
+        if key not in self.journal.entries:
+            self.feedback.record(key, title)
         self.journal.add(key, title, *paragraphs)
         self.journal_index = list(self.journal.entries).index(key)
 
@@ -234,6 +239,8 @@ class Game:
         self.focus_name, self.focus_time = None, 0.0
 
     def complete(self, destination):
+        if not self.stage_complete:
+            self.feedback.sound("latch")
         if destination in FORWARD_DESTINATIONS + BACKTRACK_DESTINATIONS:
             self.return_pose = (self.reporter.x, self.reporter.y, self.reporter.direction)
         self.stage_complete = True
@@ -370,6 +377,7 @@ class Game:
         return "열람대의 쪽지 조사"
 
     def update(self, dt, horizontal, vertical):
+        self.feedback.update(dt, self)
         self.toast_time = max(0, self.toast_time - dt)
         self.noise_time = max(0, self.noise_time - dt)
         if not self.caught:
@@ -386,6 +394,8 @@ class Game:
             start = self.reporter.x, self.reporter.y
             self.reporter.update(dt, horizontal, vertical, self.room)
             end = self.reporter.x, self.reporter.y
+            self.feedback.movement(((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** .5,
+                                   self.reporter)
             if self.north_destination and self.room.crossed_north_gate(start, end):
                 self.complete(self.north_destination)
                 self.return_pose = (*start, self.reporter.direction)
@@ -492,6 +502,8 @@ class Game:
     def draw(self):
         beam = flashlight_beam if self.flashlight_on and not self.reporter.hidden else None
         self.room.draw(self.reporter, *self.guards, flashlight=beam, floor_overlay=self.floor_effect)
+        if not (self.modal_open or self.caught or self.stage_complete):
+            self.feedback.draw_world(self)
         self.draw_noise()
         if self.stage_complete:
             if self.next_room in BACKTRACK_DESTINATIONS:
@@ -524,6 +536,7 @@ class Game:
         self.ui.room_heading(self.room.map_collected, self.room.name)
         self.ui.objective(self.objective())
         self.draw_equipment()
+        self.feedback.draw_hud(self)
         if self.toast_time > 0:
             self.ui.toast(self.toast)
         if self.reporter.hidden:
