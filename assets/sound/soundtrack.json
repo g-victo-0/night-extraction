@@ -1,0 +1,31 @@
+{
+  "bpm": 80,
+  "sample_rate": 44100,
+  "composer": "Original procedural score for Night Extraction",
+  "tracks": {
+    "music-title": {
+      "seconds": 48.0,
+      "peak_dbfs": -7.85,
+      "rms_dbfs": -19.58,
+      "loop_step": 0.0
+    },
+    "music-stealth": {
+      "seconds": 48.0,
+      "peak_dbfs": -7.24,
+      "rms_dbfs": -19.58,
+      "loop_step": 0.0
+    },
+    "music-tension": {
+      "seconds": 48.0,
+      "peak_dbfs": -4.38,
+      "rms_dbfs": -22.16,
+      "loop_step": 0.0
+    },
+    "music-ending": {
+      "seconds": 24.0,
+      "peak_dbfs": -3.82,
+      "rms_dbfs": -20.0,
+      "loop_step": 0.0
+    }
+  }
+}
