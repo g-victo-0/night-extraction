@@ -2,12 +2,12 @@
 from collections import deque
 from dataclasses import dataclass
 import math
-from pathlib import Path
 
 import pico2d as p
 
 from room import SCALE
 from ui import LIGHT, MUTED, frame, panel
+from soundscape import play_effect
 
 
 CHAPTERS = ("서고", "복원실", "감시회랑", "기밀문서고")
@@ -33,21 +33,9 @@ class Feedback:
         self.recorded = set()
         self.step_distance = 0.0
         self.step_pulse = 0.0
-        self.sounds = {}
 
     def sound(self, name):
-        # Unit tests and map tools do not create an audio device.
-        if not p.SDL_WasInit(p.SDL_INIT_AUDIO):
-            return
-        if name not in self.sounds:
-            try:
-                sound = p.load_wav(str(Path(__file__).parent / "assets/sound" / (name + ".wav")))
-                sound.set_volume(22 if name != "footstep" else 9)
-                self.sounds[name] = sound
-            except (OSError, AttributeError, RuntimeError):
-                self.sounds[name] = None
-        if self.sounds[name]:
-            self.sounds[name].play()
+        play_effect(name)
 
     def record(self, key, title):
         if key in self.recorded:

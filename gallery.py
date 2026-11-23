@@ -5,7 +5,7 @@ from seal_dial import SealDial
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
-from room import ASSETS, Archive
+from room import Archive
 from ui import LIGHT, MUTED, frame, panel
 
 
@@ -35,7 +35,6 @@ class Gallery(CampaignRoom):
         self.solved = self.permit = False
         self.supplies_taken = False
         self.bell_wait = 0
-        self.bell_sound = None
         self.ending_scene = None
         for name in ("emergency-key", "star-drawer"):
             self.targets[name].enabled = False
@@ -153,14 +152,7 @@ class Gallery(CampaignRoom):
         self.read("교대 메모", *lines)
 
     def play_bell(self):
-        if self.bell_sound is None:
-            try:
-                self.bell_sound = p.load_wav(str(ASSETS / "sound/bell.wav"))
-                self.bell_sound.set_volume(40)
-            except (OSError, AttributeError):
-                self.bell_sound = False
-        if self.bell_sound:
-            self.bell_sound.play()
+        self.feedback.sound("bell")
 
     def update(self, dt, horizontal, vertical):
         if self.ending_scene is not None:

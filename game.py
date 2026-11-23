@@ -122,6 +122,7 @@ class Game:
         self.toggle_flashlight()
 
     def toggle_flashlight(self):
+        self.feedback.sound("switch")
         self.flashlight_on = not self.flashlight_on
         if self.flashlight_on and self.dark_document is not None:
             self.dark_document()

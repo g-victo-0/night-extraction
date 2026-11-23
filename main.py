@@ -3,10 +3,12 @@ import time
 import pico2d
 
 from menu import Application
+from soundscape import close_effects
 
 
 def main():
     pico2d.open_canvas(1280, 720, sync=True)
+    app = None
     try:
         app = Application()
         previous_time = time.perf_counter()
@@ -30,6 +32,9 @@ def main():
             app.draw()
             pico2d.update_canvas()
     finally:
+        if app is not None:
+            app.audio.close()
+        close_effects()
         pico2d.close_canvas()
 
 
