@@ -182,7 +182,7 @@ class Interface:
         y = max(104, min(601, actor_y + 19)) + (1 - progress) * 3
         return max(24, x), y, width, height
 
-    def interaction(self, player, target, title, text, progress):
+    def interaction(self, player, target, title, text, progress, *, photo_tip=False):
         progress = max(0, min(1, progress))
         eased = progress * progress * (3 - 2 * progress)
         alpha = round(255 * eased)
@@ -195,6 +195,14 @@ class Interface:
         self.small.draw(x + 20, y + 24, "E", INK, "center", alpha=alpha)
         self.small.draw(x + 39, y + 35, title, MUTED, alpha=alpha)
         self.small.draw(x + 39, y + 15, text, LIGHT, alpha=alpha)
+        if photo_tip:
+            # A red tab above the prompt marks a scene the story still needs a photo of.
+            tip = "증거 사진 찍기"
+            tab = self.small.measure(tip)[0] + 46
+            panel(x, y + height + 4, tab, 24, (150, 46, 34), alpha)
+            panel(x + 6, y + height + 7, 20, 18, (246, 230, 205), alpha)
+            self.small.draw(x + 16, y + height + 16, "F", INK, "center", alpha=alpha)
+            self.small.draw(x + 34, y + height + 16, tip, (246, 230, 205), alpha=alpha)
 
     def focus(self, target, alpha):
         left = (target.x - target.width / 2) * SCALE - 3

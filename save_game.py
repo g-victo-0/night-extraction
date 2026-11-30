@@ -84,6 +84,7 @@ def snapshot(app, entry):
         # Pixels stay in memory; a continued run keeps each photo's caption and evidence.
         "photos": [[photo.room, photo.caption, photo.evidence] for photo in game.album.photos],
         "film": game.album.film,
+        "tipped": sorted(game.album.tipped),
         "rehearsal": game.rehearsal,
         "archive": {
             "map_clue_found": archive.room.map_clue_found,
@@ -194,6 +195,7 @@ def restore(app, data):
     archive.journal.entries = {key: (title, tuple(lines)) for key, title, lines in data["journal"]}
     archive.album.photos[:] = [Photo(room, caption, evidence) for room, caption, evidence in data.get("photos", [])]
     archive.album.film = int(data.get("film", archive.album.film))
+    archive.album.tipped = set(data.get("tipped", []))
 
     entry = data["entry"]
     if entry == "archive-return":

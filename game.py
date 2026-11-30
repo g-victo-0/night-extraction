@@ -15,7 +15,7 @@ from ui import Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 from security_camera import SecurityCamera
-from photo import Album, Photo, capture, flash_witnesses, judge, screen_rect
+from photo import EVIDENCE_TITLES, Album, object_particle, Photo, capture, flash_witnesses, judge, screen_rect
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -88,6 +88,8 @@ class Game:
         self.hinted = set()
         self.journal.add("purpose", "기자의 취재 메모", "기부금이 개인 회사로 흘러간다는 제보를 받았다.",
                          "자정에 남문이 잠겼다. 북쪽 복원실로 나갈 길을 찾아야 한다.",
+                         "편집장: 기사에는 현장 사진이 필요하다. 구역마다 퍼즐을 풀면 드러나는 "
+                         "결정적인 장면이 하나씩 있다. 손전등을 켜고 F로 찍어 와라.",
                          "WASD 이동 · E 조사 · R 손전등 · F 사진 · Space 아이템")
 
     @property
@@ -146,6 +148,20 @@ class Game:
     def photo_subjects(self):
         """Targets that count as evidence right now, mapped to their evidence key."""
         return {"southeast-books": "transfer"} if self.progress.north_code_found else {}
+
+    def pending_evidence(self):
+        """Evidence targets that can be photographed now but have no photo yet."""
+        return {name: key for name, key in self.photo_subjects().items() if key not in self.album.evidence}
+
+    def tip_evidence(self):
+        # Once per evidence, after the puzzle's own reading window has closed.
+        if self.modal_open or self.rehearsal:
+            return
+        for key in self.pending_evidence().values():
+            if key not in self.album.tipped:
+                self.album.tipped.add(key)
+                title = EVIDENCE_TITLES[key]
+                self.notify(f"기사에 쓸 장면이 드러났다 · 손전등을 켜고 {title}{object_particle(title)} F로 찍어 두자.")
 
     def take_photo(self):
         if self.reporter.hidden:
@@ -456,6 +472,7 @@ class Game:
         if self.caught:
             return
         self.run_stats.elapsed += dt
+        self.tip_evidence()
         self.update_hint(dt)
         if not self.modal_open and not self.reporter.hidden:
             start = self.reporter.x, self.reporter.y
@@ -674,4 +691,5 @@ class Game:
         if item is not None:
             title, label = self.interaction_text(item)
             progress = self.focus_time / 0.16 if self.focus_name == item.name else 0
-            self.ui.interaction(self.reporter, item, title, label, progress)
+            self.ui.interaction(self.reporter, item, title, label, progress,
+                                photo_tip=item.name in self.pending_evidence())

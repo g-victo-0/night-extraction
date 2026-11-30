@@ -46,6 +46,7 @@ class Album:
     def __init__(self):
         self.photos = []
         self.film = FILM
+        self.tipped = set()
 
     def add(self, photo):
         if photo.evidence:
@@ -70,6 +71,13 @@ class Album:
                           key=lambda photo: order.index(photo.evidence))
         others = [photo for photo in reversed(self.photos) if not photo.evidence]
         return (evidence + others)[:count]
+
+
+def object_particle(word):
+    """을 after a final consonant, 를 after a vowel."""
+    last = word[-1]
+    has_final = "가" <= last <= "힣" and (ord(last) - ord("가")) % 28 != 0
+    return "을" if has_final else "를"
 
 
 def flash_witnesses(game):

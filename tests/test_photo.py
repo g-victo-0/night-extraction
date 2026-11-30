@@ -94,6 +94,32 @@ class PhotoTests(unittest.TestCase):
         self.assertIsNone(album.for_entry("documents"))
         self.assertIsNone(album.for_entry("purpose"))
 
+    def test_solving_a_puzzle_points_out_the_scene_to_photograph(self):
+        game = self.workshop
+        game.guards = []
+        self.assertEqual(game.pending_evidence(), {})
+        game.room.power = False
+        game.update(.01, 0, 0)
+        self.assertEqual(game.pending_evidence(), {"switch": "circuit"})
+        self.assertIn("F로 찍어", game.toast)
+        game.toast = ""
+        game.update(.01, 0, 0)
+        self.assertEqual(game.toast, "")
+        self.face(game, "switch")
+        self.shoot(game)
+        self.assertEqual(game.pending_evidence(), {})
+
+    def test_tip_waits_until_the_reading_window_closes(self):
+        game = self.gallery
+        game.guards = []
+        game.solved = True
+        game.read("판독기 안쪽의 기록", "원판이 맞물렸다.")
+        game.update(.01, 0, 0)
+        self.assertNotIn("F로 찍어", game.toast)
+        game.handle_key(p.SDLK_e)
+        game.update(.01, 0, 0)
+        self.assertIn("F로 찍어", game.toast)
+
     def test_film_runs_out_and_is_shared_between_rooms(self):
         self.face(self.archive, "southeast-books")
         for _ in range(FILM - 1):

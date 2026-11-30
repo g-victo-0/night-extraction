@@ -17,6 +17,7 @@ CLUE = (163, 223, 195)
 PLAYER = (250, 219, 141)
 OUTLINE = (20, 31, 38)
 CAMERA = (126, 196, 236)
+PHOTO = (240, 164, 140)
 CAMERA_ALERT = (246, 98, 82)
 
 
@@ -187,6 +188,10 @@ def draw_investigation_map(game):
         item = targets[name]
         x, y = project((item.x, item.y + item.height / 2))
         ui.map_label(x, y, "?  " + text, color=CLUE)
+    for name in game.pending_evidence():
+        item = targets[name]
+        x, y = project((item.x, item.y + item.height / 2))
+        ui.map_label(x, y + (26 if name in hints else 0), "F  증거 사진", color=PHOTO)
 
     reporter = game.reporter
     point = (room.locker.x, room.locker.y - 22) if reporter.hidden else (reporter.x, reporter.y)
