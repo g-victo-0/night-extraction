@@ -13,7 +13,7 @@ from menu import Application
 from newspaper import KINDS, edition
 from photo import Photo
 from restoration import Restoration
-from scrapbook import Scrapbook, export_page
+from scrapbook import Scrapbook
 
 
 class ScrapbookTests(unittest.TestCase):
@@ -40,18 +40,6 @@ class ScrapbookTests(unittest.TestCase):
         book = Scrapbook(self.path)
         book.record(edition({"vault"}, 0, 1, 0), RunStats(), 1, "run/photo-01.png", "run/front-page.png")
         self.assertEqual(Scrapbook(self.path).files(), ["run/photo-01.png", "run/front-page.png"])
-
-    def test_export_copies_the_front_page_into_pictures(self):
-        page = Path(self.path.parent) / "front-page.png"
-        page.write_bytes(b"png")
-        pictures = Path(self.path.parent) / "Pictures"
-        with patch("scrapbook.pictures_folder", return_value=pictures):
-            saved = export_page(str(page))
-            self.assertIsNone(export_page(None))
-            self.assertIsNone(export_page(str(pictures / "missing.png")))
-        self.assertEqual(saved.parent, pictures)
-        self.assertTrue(saved.name.startswith("새벽일보_"))
-        self.assertEqual(saved.read_bytes(), b"png")
 
     def test_damaged_file_starts_an_empty_scrapbook(self):
         self.path.write_text("{not json", encoding="utf-8")
@@ -92,19 +80,15 @@ class ScrapbookMenuTests(unittest.TestCase):
         self.assertIn("새 신문", gallery.scrapbook_result)
         self.assertIn(f"1/{len(KINDS)}", self.app.title_choices()[1][1])
 
-    def test_skipping_or_saving_the_ending_without_a_renderer_does_not_crash(self):
+    def test_skipping_the_ending_without_a_renderer_does_not_crash(self):
         gallery = self.app.game = Gallery(Restoration(Game()))
         self.app.show("play")
         gate = gallery.targets["escape-door"]
         gallery.complete("ending")
         gallery.ending_scene = EndingScene(gallery, gate)
-        self.app.handle_event(SimpleNamespace(type=p.SDL_KEYDOWN, key=p.SDLK_s))
-        self.assertIn("저장하지 못했다", gallery.export_message)
         self.app.handle_event(SimpleNamespace(type=p.SDL_KEYDOWN, key=p.SDLK_SPACE))
         self.assertIsNone(gallery.ending_scene)
-        self.app.handle_event(SimpleNamespace(type=p.SDL_KEYDOWN, key=p.SDLK_s))
         self.assertEqual(self.app.screen, "play")
-
 
 if __name__ == "__main__":
     unittest.main()

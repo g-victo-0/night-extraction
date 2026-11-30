@@ -77,10 +77,6 @@ class EndingScene:
             self.draw_escape()
         else:
             self.draw_edition()
-            self.game.ui.small.draw(36, 29, "S  1면을 사진 폴더에 저장", MUTED)
-            message = getattr(self.game, "export_message", "")
-            if message:
-                self.game.ui.small.draw(640, 29, message, LIGHT, "center")
         self.game.ui.small.draw(1244, 29, "Space  건너뛰기", MUTED, "right")
 
     def draw_escape(self):
@@ -141,8 +137,9 @@ class EndingScene:
             self.draw_page()
             folder = self.game.album.folder
             area = read_pixels(self.PAGE_RECT) if folder is not None else None
-            if area is not None and save_png(*area, folder / "front-page.png"):
-                self.game.front_page_file = str(folder / "front-page.png")
+            if area is not None:
+                # Kept with the run's photos; the scrapbook records this path.
+                save_png(*area, folder / "front-page.png")
         finally:
             pico2d.SDL_SetRenderTarget(renderer, previous)
         pico2d.SDL_SetTextureBlendMode(target, pico2d.SDL_BLENDMODE_BLEND)

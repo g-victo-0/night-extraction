@@ -19,7 +19,7 @@ from scene_camera import SceneCamera
 from ui import DARK, GOLD, LIGHT, MUTED, Interface, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
 from save_game import SaveSlot, restore, snapshot
-from scrapbook import Scrapbook, export_page
+from scrapbook import Scrapbook
 import photo
 from photo import Photo
 from newspaper import KIND_HINTS, KIND_LABELS, KINDS
@@ -296,12 +296,6 @@ class Application:
             if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
                 if event.type == p.SDL_KEYDOWN and event.key == p.SDLK_SPACE:
                     self.game.finish_ending()
-                elif event.type == p.SDL_KEYDOWN and event.key == p.SDLK_s:
-                    self.export_front_page()
-                return True
-            if (event.type == p.SDL_KEYDOWN and event.key == p.SDLK_s
-                    and self.game.next_room == "ending"):
-                self.export_front_page()
                 return True
             if event.type in (
                     p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN, p.SDL_MOUSEBUTTONUP):
@@ -369,15 +363,6 @@ class Application:
         total = f"{len(self.scrapbook)}/{len(KINDS)}"
         game.scrapbook_result = (f"스크랩북에 새 신문 · {label}  ({total})" if new
                                  else f"이미 모은 신문 · {label}  ({total})")
-
-    def export_front_page(self):
-        game = self.game
-        scene = getattr(game, "ending_scene", None)
-        if scene is not None:
-            scene.ensure_page()
-        saved = export_page(getattr(game, "front_page_file", None))
-        game.export_message = (f"사진 폴더에 저장했다 · 야간 반출\\{saved.name}" if saved
-                               else "1면 이미지를 저장하지 못했다")
 
     def autosave(self, entry):
         if self.archive is None:

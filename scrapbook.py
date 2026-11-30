@@ -1,8 +1,7 @@
 """Newspapers collected across runs. Each ending kind fills one page of the scrapbook."""
 import json
 import os
-import shutil
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 from newspaper import KINDS
@@ -11,24 +10,6 @@ from newspaper import KINDS
 def default_path():
     folder = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config")
     return folder / "NightExtraction" / "scrapbook.json"
-
-
-def pictures_folder():
-    home = Path(os.environ.get("USERPROFILE") or Path.home())
-    return home / "Pictures" / "야간 반출"
-
-
-def export_page(source):
-    """Copy a saved front page into the user's Pictures folder. Return the new path or None."""
-    if not source or not Path(source).exists():
-        return None
-    target = pictures_folder() / f"새벽일보_{datetime.now():%Y%m%d_%H%M%S}.png"
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-    except OSError:
-        return None
-    return target
 
 
 class Scrapbook:
