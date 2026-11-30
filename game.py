@@ -15,6 +15,7 @@ from ui import Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 from security_camera import SecurityCamera
+from speech import COOLDOWN, Speech
 from photo import EVIDENCE_TITLES, Album, object_particle, Photo, capture, flash_witnesses, judge, screen_rect
 
 
@@ -44,6 +45,7 @@ class Game:
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
         self.guards = [self.guard]
+        self.speech = Speech(self.room.name)
         camera = self.room.layout.get("camera", self.CAMERA)
         self.camera = SecurityCamera(camera["position"], camera["facing"]) if camera else None
         self.run_stats = RunStats()
@@ -180,6 +182,8 @@ class Game:
         witnesses = flash_witnesses(self)
         position = (self.reporter.x, self.reporter.y)
         for guard in witnesses:
+            # A guard looking straight at the flash knows it was a camera.
+            self.speech.say(guard, "flash_face" if guard.can_see(self.reporter, self.room) else "flash")
             guard.hear(position, lure=True)
         warning = " · 플래시를 본 경비가 다가온다" if witnesses else ""
         film = f" · 필름 {self.album.film}장 남음"
@@ -244,6 +248,7 @@ class Game:
             if item.name not in self.room.searched_shelves:
                 self.room.searched_shelves.add(item.name)
                 self.guard.respond_to_noise((1240, 569))
+                self.speech.say(self.guard, "drawer")
                 self.noise_time = 1.5
             self.read("북동쪽 서랍", "빈 봉투 몇 장이 남아 있다. 서랍 걸쇠가 달칵거린다.")
         elif item.name == "northwest-books":
@@ -370,6 +375,7 @@ class Game:
         self.capture_reason = ""
         if self.camera:
             self.camera.reset()
+        self.speech.clear()
         self.notify("서고 입구로 돌아왔다. 발견한 기록은 남아 있다.")
 
     def handle_key(self, key):
@@ -541,15 +547,27 @@ class Game:
             if guard.update(dt, self.reporter, self.room, flashlight=flashlight) and not self.rehearsal:
                 self.capturing_guard = guard
                 return True
+        self.speech.update(dt, self.guards, alarm=self.alarm_active)
+        return False
+
+    @property
+    def alarm_active(self):
         return False
 
     def camera_alarm(self):
         position = (self.reporter.x, self.reporter.y)
         self.run_stats.camera_alarms += 1
         self.feedback.sound("alarm")
-        for guard in self.guards:
-            if guard.active:
-                guard.hear(position, lure=True)
+        active = [guard for guard in self.guards if guard.active]
+        for guard in active:
+            guard.hear(position, lure=True)
+        if active:
+            # One voice calls the alarm; the others just run.
+            speaker = min(active, key=lambda guard: (guard.x - position[0]) ** 2 + (guard.y - position[1]) ** 2)
+            self.speech.say(speaker, "camera")
+            for guard in active:
+                if guard is not speaker:
+                    self.speech.quiet[guard] = COOLDOWN
         self.record("camera", "감시 카메라",
                     ("카메라 시야에 잠시라도 머물면 경보가 울리고 경비가 그 자리로 달려온다.",
                      "시야가 반대쪽으로 돌아간 틈에 지나가자. 사물함 안에서는 들키지 않는다."))
@@ -641,6 +659,8 @@ class Game:
             photo = self.photo_pending
             photo.image, photo.file = capture(screen_rect(self.reporter), self.album.next_file())
             self.photo_pending = None
+        if not (self.caught or self.stage_complete):
+            self.speech.draw()
         if self.photo_flash:
             panel(0, 0, 1280, 720, (255, 252, 240), 230 * self.photo_flash / .35)
         if self.camera and not (self.caught or self.stage_complete):

@@ -132,6 +132,9 @@ class Gallery(CampaignRoom):
         elif name == "bell":
             if not self.bell_wait:
                 self.noise((item.x, item.y - 30))
+                for guard in self.guards:
+                    if guard.state == "search":
+                        self.speech.say(guard, "bell")
                 self.play_bell()
                 self.bell_wait = 8
                 self.notify("호출종이 울렸다.")

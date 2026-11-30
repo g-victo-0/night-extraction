@@ -86,6 +86,10 @@ class CampaignRoom(Game):
         self.sound_at, self.noise_time = (self.reporter.x, self.reporter.y), 3
 
     @property
+    def alarm_active(self):
+        return self.campaign.alarm
+
+    @property
     def has_item(self):
         return self.campaign.ampoule
 

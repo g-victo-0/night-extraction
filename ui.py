@@ -70,8 +70,8 @@ def heading_rule(x, y, width):
 
 
 class Text:
-    def __init__(self, size):
-        path = Path(__file__).parent / "assets/fonts/neodgm.ttf"
+    def __init__(self, size, path=None):
+        path = path or Path(__file__).parent / "assets/fonts/neodgm.ttf"
         self.face = pico2d.load_font(str(path), size)
 
     @lru_cache(maxsize=2048)

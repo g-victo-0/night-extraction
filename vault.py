@@ -51,6 +51,8 @@ class Vault(CampaignRoom):
     def finish_intro(self):
         self.intro.close()
         self.intro = None
+        if self.reserve is not None:
+            self.speech.say(self.reserve, "vault")
         for guard in self.guards:
             guard.delay = .45
             guard.path_goal = None
