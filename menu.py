@@ -18,6 +18,7 @@ from restoration import Restoration
 from scene_camera import SceneCamera
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
+from save_game import SaveSlot, restore, snapshot
 
 
 ACCENT = (220, 184, 113)
@@ -25,6 +26,7 @@ SHADE = (9, 17, 21)
 FOCUS = (47, 51, 43)
 BRIGHTNESS = ("어둡게", "기본", "밝게")
 TITLE_BUTTONS = tuple((76, 342 - i * 59, 295, 49) for i in range(4))
+CONTINUE_TITLE_BUTTONS = tuple((76, 401 - i * 59, 295, 49) for i in range(5))
 TITLE_TRANSITION = .9
 CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
@@ -72,8 +74,12 @@ class Settings:
 
 
 class Application:
-    def __init__(self, settings=None):
+    def __init__(self, settings=None, save_slot=None):
         self.settings = settings if settings is not None else Settings()
+        # Tests and tools pass no slot and keep the autosave in memory.
+        self.save_slot = save_slot if save_slot is not None else SaveSlot()
+        self.can_continue = self.save_slot.exists
+        self.saved_run = False
         self.settings.music_volume = getattr(self.settings, "music_volume", 60)
         self.settings.effects_volume = getattr(self.settings, "effects_volume", 70)
         set_effects_volume(self.settings.effects_volume)
@@ -97,7 +103,12 @@ class Application:
 
     def title_choices(self):
         label = "다시 하기" if self.has_played else "게임 시작"
-        return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+        choices = (("new_game", "새 게임" if self.can_continue else label),
+                   ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+        return (("continue", "이어하기"), *choices) if self.can_continue else choices
+
+    def title_buttons(self):
+        return CONTINUE_TITLE_BUTTONS if self.can_continue else TITLE_BUTTONS
 
     def choices(self):
         if self.screen == "title":
@@ -114,7 +125,7 @@ class Application:
     def buttons(self):
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
-            return TITLE_BUTTONS
+            return self.title_buttons()
         if self.screen == "game_over":
             x = self.failure_menu_x()
             return [(x, 279 - i * 58, 275, 48) for i in range(2)]
@@ -141,6 +152,7 @@ class Application:
 
     def reset_to_title(self):
         self.close_cinematics()
+        self.can_continue = self.save_slot.exists
         self.game = self.archive = self.restoration = self.gallery = self.vault = None
         self.prepare_title()
         self.show("title")
@@ -216,7 +228,11 @@ class Application:
             self.show("play")
         elif action == "title":
             self.reset_to_title()
+        elif action == "continue":
+            self.continue_game()
         elif action == "new_game":
+            self.save_slot.clear()
+            self.can_continue = False
             self.title_start_label = self.title_choices()[0][1]
             self.archive = self.game = Game(room=self.backdrop)
             self.title_guard.route = self.backdrop.patrol
@@ -306,6 +322,25 @@ class Application:
                     self.adjust_setting(action, -1 if key == p.SDLK_LEFT else 1)
         return True
 
+    def continue_game(self):
+        data = self.save_slot.read()
+        try:
+            restore(self, data)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            # A damaged save should not trap the player on the title screen.
+            self.save_slot.clear()
+            self.can_continue = False
+            self.show("title")
+            return
+        self.has_played = self.saved_run = True
+        self.show("play")
+        self.passage_camera.arrive()
+
+    def autosave(self, entry):
+        if self.archive is None:
+            return
+        self.saved_run = self.save_slot.write(snapshot(self, entry)) or self.saved_run
+
     def advance(self):
         rehearsal = self.game.rehearsal
         selected_slot = self.game.selected_slot
@@ -345,11 +380,16 @@ class Application:
         self.game.boost = boost
         if rehearsal or destination in FORWARD_DESTINATIONS:
             self.game.toast_time = 0
+        self.autosave(destination)
 
     def update(self, dt, horizontal, vertical, quiet=False):
         if self.screen == "title":
             self.title_guard.patrol(dt)
         if self.screen == "play":
+            if self.saved_run and self.game.next_room == "ending":
+                # A finished story should not be offered as a checkpoint.
+                self.save_slot.clear()
+                self.saved_run = False
             self.passage_camera.update(dt)
             self.game.reporter.quiet = quiet
             self.game.update(dt, horizontal, vertical)
@@ -472,7 +512,7 @@ class Application:
         self.title_font.draw(76 + offset, 526, "야간 반출", LIGHT, alpha=alpha)
         panel(80 + offset, 461, 280, 1, (78, 84, 74), alpha)
         self.small.draw(80 + offset, 69, "방향키 선택   Enter 확인", MUTED, alpha=alpha)
-        for index, ((_, label), (x, y, _, height)) in enumerate(zip(self.title_choices(), TITLE_BUTTONS)):
+        for index, ((_, label), (x, y, _, height)) in enumerate(zip(self.title_choices(), self.title_buttons())):
             if index == 0 and start_label is not None:
                 label = start_label
             focused = index == selected

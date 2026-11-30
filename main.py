@@ -3,6 +3,7 @@ import time
 import pico2d
 
 from menu import Application
+from save_game import SaveSlot, default_path
 from soundscape import close_effects
 
 
@@ -10,7 +11,7 @@ def main():
     pico2d.open_canvas(1280, 720, sync=True)
     app = None
     try:
-        app = Application()
+        app = Application(save_slot=SaveSlot(default_path()))
         previous_time = time.perf_counter()
         running = True
         while running:
