@@ -50,6 +50,9 @@ KIND_HINTS = {
     "disputed": "증거는 찍었지만 금고 사진이 없다",
     "brief": "증거 사진 없이 탈출한다",
 }
+# Result screen colour per ending, from the best story to the thinnest.
+KIND_COLORS = {"scoop": (238, 200, 112), "core": (214, 226, 190), "half": (226, 214, 186),
+               "disputed": (232, 160, 120), "brief": (170, 184, 176)}
 CLEAN_ESCAPE = "흔적 없이 빠져나온 기자"
 EXPOSED = "저택 측 침입자 신고… 기자 신원 노출 우려"
 EXPOSED_ALARMS = 3

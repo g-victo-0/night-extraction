@@ -5,7 +5,7 @@ from seal_dial import SealDial
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
-from newspaper import edition
+from newspaper import KIND_COLORS, KIND_LABELS, KINDS, edition
 from room import Archive
 from ui import LIGHT, MUTED, frame, panel
 
@@ -257,9 +257,12 @@ class Gallery(CampaignRoom):
     def draw_results(self):
         panel(0, 0, 1280, 720, (7, 14, 18), 180)
         frame(292, 194, 696, 338)
-        self.ui.small.draw(640, 480, "야간 반출  /  취재 종료", MUTED, "center")
+        page = self.edition()
+        number = KINDS.index(page.kind) + 1
+        self.ui.small.draw(640, 480, f"야간 반출  /  취재 종료  ·  엔딩 {number} / {len(KINDS)}", MUTED, "center")
         panel(411, 457, 458, 1, (161, 132, 80))
-        self.ui.heading.draw(640, 423, "새벽 전에", LIGHT, "center")
+        # The title names the ending the photos earned, so each result reads differently.
+        self.ui.heading.draw(640, 423, KIND_LABELS[page.kind], KIND_COLORS[page.kind], "center")
         count = self.bonus_records()
         elapsed = int(self.run_stats.elapsed)
         stats = (("현장 시간", f"{elapsed // 60:02}:{elapsed % 60:02}"),
@@ -268,7 +271,7 @@ class Gallery(CampaignRoom):
         for x, (label, value) in zip((403, 561, 719, 877), stats):
             self.ui.small.draw(x, 320, label, MUTED, "center")
             self.ui.body.draw(x, 287, value, LIGHT, "center")
-        self.ui.body.draw(640, 357, self.ui.body.fit(self.edition().headline, 640), LIGHT, "center")
+        self.ui.body.draw(640, 357, self.ui.body.fit(page.headline, 640), LIGHT, "center")
         result = getattr(self, "scrapbook_result", None)
         if result:
             self.ui.small.draw(640, 252, result, (231, 196, 128), "center")

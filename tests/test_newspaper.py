@@ -5,7 +5,7 @@ import pico2d as p
 
 from game import Game
 from gallery import Gallery
-from newspaper import CLEAN_ESCAPE, EXPOSED, edition
+from newspaper import CLEAN_ESCAPE, EXPOSED, KIND_COLORS, KIND_LABELS, KINDS, edition
 from photo import Photo
 from restoration import Restoration
 
@@ -32,6 +32,11 @@ class NewspaperTests(unittest.TestCase):
         self.assertIsNone(edition(set(), 0, 0, 2).subhead)
         self.assertEqual(edition(set(), 0, 0, 3).subhead, EXPOSED)
         self.assertEqual(edition(set(), 0, 5, 4).subhead, EXPOSED)
+
+    def test_every_ending_has_its_own_result_title_and_colour(self):
+        self.assertEqual(set(KIND_LABELS), set(KINDS))
+        self.assertEqual(set(KIND_COLORS), set(KINDS))
+        self.assertEqual(len(set(KIND_LABELS.values())), len(KINDS))
 
     def test_three_bonus_records_mark_the_story_as_cross_checked(self):
         self.assertTrue(edition(set(), 3, 0, 0).verified)
