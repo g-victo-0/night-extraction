@@ -15,6 +15,7 @@ LIGHT = (239, 225, 195)
 MUTED = (170, 184, 176)
 GOLD = (148, 119, 69)
 DARK = (17, 27, 30)
+ALARM_RED = (200, 40, 32)
 
 
 def panel(x, y, width, height, color, alpha=255):
@@ -24,6 +25,18 @@ def panel(x, y, width, height, color, alpha=255):
     rect = pico2d.SDL_Rect(round(x), round(720 - y - height), round(width), round(height))
     pico2d.SDL_RenderFillRect(renderer, rect)
     pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
+
+
+def alarm_border(alpha):
+    """Red glow along the screen edges, used when the reporter is detected."""
+    if alpha <= 0:
+        return
+    for inset in range(6):
+        fade = alpha * (1 - inset / 6)
+        panel(0, 720 - 8 - inset * 8, 1280, 8, ALARM_RED, fade)
+        panel(0, inset * 8, 1280, 8, ALARM_RED, fade)
+        panel(inset * 8, 0, 8, 720, ALARM_RED, fade)
+        panel(1280 - 8 - inset * 8, 0, 8, 720, ALARM_RED, fade)
 
 
 def frame(x, y, width, height, fill=DARK, alpha=255):

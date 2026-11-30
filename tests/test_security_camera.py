@@ -1,9 +1,10 @@
 import math
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pico2d as p
 
+from alarm_scene import AlarmScene
 from game import Game
 from gallery import Gallery
 from restoration import Restoration
@@ -127,6 +128,28 @@ class SecurityCameraTests(unittest.TestCase):
                         return x, y
         return None
 
+
+    def test_intruder_alarm_lights_the_screen_edges_until_the_escape(self):
+        self.vault.ui = MagicMock()
+        with patch("campaign_room.alarm_border") as border, patch.object(Game, "draw"),                 patch("campaign_room.frame"), patch("campaign_room.panel"):
+            self.vault.draw()
+            border.assert_not_called()
+            self.vault.campaign.documents = self.vault.campaign.alarm = True
+            self.vault.draw()
+            border.assert_called_once()
+            self.vault.caught = True
+            self.vault.draw()
+            border.assert_called_once()
+        self.vault.caught = False
+        self.vault.reinforcement()
+        scene = AlarmScene(self.vault)
+        scene.view = MagicMock()
+        with patch("alarm_scene.alarm_border") as border, patch("alarm_scene.panel"):
+            scene.draw()
+            border.assert_not_called()
+            scene.update(1.5)
+            scene.draw()
+            border.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()

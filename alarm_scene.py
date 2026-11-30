@@ -4,7 +4,7 @@ import math
 from effects import alarm_lighting
 from room import HEIGHT, SCALE, WIDTH
 from scene_camera import SceneCamera
-from ui import LIGHT, MUTED, panel
+from ui import LIGHT, MUTED, alarm_border, panel
 
 
 class AlarmScene:
@@ -83,6 +83,9 @@ class AlarmScene:
         bars = round(75 * min(1, max(0, (self.DURATION - t) * 4)))
         panel(0, 0, 1280, bars, (6, 9, 13))
         panel(0, 720 - bars, 1280, bars, (6, 9, 13))
+        if t > .98:
+            # The intruder alert lights the screen edges like a camera detection.
+            alarm_border(min(1, (t - .98) / .25) * self.vault.intruder_border())
         if t < .98:
             self.vault.ui.envelope_image.draw(482, 41, 51, 51)
         if t < 1.63:

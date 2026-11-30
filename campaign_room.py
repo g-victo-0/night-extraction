@@ -1,12 +1,13 @@
 """Shared late campaign gameplay, detection and alarm feedback."""
 from dataclasses import dataclass
+import math
 
 import pico2d as p
 
 from effects import alarm_lighting
 from game import Game
 from guard import SightGuard
-from ui import frame, panel
+from ui import alarm_border, frame, panel
 
 
 @dataclass
@@ -160,8 +161,14 @@ class CampaignRoom(Game):
         if self.campaign.alarm:
             alarm_lighting(self.room, self.alarm_time)
 
+    def intruder_border(self):
+        """Same red edge as a camera alert, pulsing slower for the whole escape."""
+        return 70 + 50 * math.sin(self.alarm_time * 6)
+
     def draw(self):
         super().draw()
+        if self.campaign.alarm and not (self.stage_complete or self.caught):
+            alarm_border(self.intruder_border())
         if self.campaign.alarm and not self.stage_complete:
             x = self.ALARM_BADGE_X
             frame(x, 669, 162, 29, (35, 27, 24))

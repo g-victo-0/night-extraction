@@ -3,7 +3,7 @@ import math
 
 from effects import light_fan
 from room import SCALE
-from ui import panel
+from ui import alarm_border, panel
 
 
 class SecurityCamera:
@@ -74,13 +74,7 @@ class SecurityCamera:
         """Pulse the screen edges red while the alarm sounds."""
         if not self.alert:
             return
-        alpha = round(70 + 60 * math.sin(self.alert * 14))
-        for inset in range(6):
-            fade = alpha * (1 - inset / 6)
-            panel(0, 720 - 8 - inset * 8, 1280, 8, (200, 40, 32), fade)
-            panel(0, inset * 8, 1280, 8, (200, 40, 32), fade)
-            panel(inset * 8, 0, 8, 720, (200, 40, 32), fade)
-            panel(1280 - 8 - inset * 8, 0, 8, 720, (200, 40, 32), fade)
+        alarm_border(70 + 60 * math.sin(self.alert * 14))
 
     def draw(self):
         x, y = self.x * SCALE, self.y * SCALE
