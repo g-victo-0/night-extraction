@@ -5,6 +5,7 @@ from seal_dial import SealDial
 from campaign_room import Campaign, CampaignRoom
 from ending_scene import EndingScene
 from escape_gate import draw_east_gate
+from newspaper import edition
 from room import Archive
 from ui import LIGHT, MUTED, frame, panel
 
@@ -244,6 +245,10 @@ class Gallery(CampaignRoom):
         return sum((self.progress.bonus_record, "gallery-extra" in self.journal.entries,
                     "vault-extra" in self.journal.entries))
 
+    def edition(self):
+        return edition(self.album.evidence, self.bonus_records(),
+                       self.run_stats.retries, self.run_stats.camera_alarms)
+
     def draw_results(self):
         panel(0, 0, 1280, 720, (7, 14, 18), 180)
         frame(292, 194, 696, 338)
@@ -253,10 +258,10 @@ class Gallery(CampaignRoom):
         count = self.bonus_records()
         elapsed = int(self.run_stats.elapsed)
         stats = (("현장 시간", f"{elapsed // 60:02}:{elapsed % 60:02}"),
-                 ("재시도", str(self.run_stats.retries)), ("보조 기록", f"{count} / 3"))
-        for x, (label, value) in zip((458, 640, 822), stats):
+                 ("재시도", str(self.run_stats.retries)), ("보조 기록", f"{count} / 3"),
+                 ("증거 사진", f"{len(self.album.evidence)} / 4"))
+        for x, (label, value) in zip((403, 561, 719, 877), stats):
             self.ui.small.draw(x, 320, label, MUTED, "center")
             self.ui.body.draw(x, 287, value, LIGHT, "center")
-        closing = "세 기록을 교차 검증해 비리의 전모를 보도했다." if count == 3 else "기밀문서와 함께 저택을 빠져나왔다."
-        self.ui.body.draw(640, 357, closing, LIGHT, "center")
+        self.ui.body.draw(640, 357, self.ui.body.fit(self.edition().headline, 640), LIGHT, "center")
         self.ui.small.draw(640, 227, "Esc  타이틀로", MUTED, "center")

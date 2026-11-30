@@ -77,7 +77,8 @@ def snapshot(app, entry):
         "version": VERSION,
         "entry": entry,
         "seed": archive.case.seed,
-        "stats": {"elapsed": game.run_stats.elapsed, "retries": game.run_stats.retries},
+        "stats": {"elapsed": game.run_stats.elapsed, "retries": game.run_stats.retries,
+                  "camera_alarms": game.run_stats.camera_alarms},
         "progress": asdict(game.progress),
         "journal": [[key, title, list(lines)] for key, (title, lines) in game.journal.entries.items()],
         # Pixels stay in memory; a continued run keeps each photo's caption and evidence.
@@ -135,6 +136,7 @@ def restore(app, data):
         setattr(progress, field.name, bool(data["progress"].get(field.name, False)))
     archive.run_stats.elapsed = float(data["stats"]["elapsed"])
     archive.run_stats.retries = int(data["stats"]["retries"])
+    archive.run_stats.camera_alarms = int(data["stats"].get("camera_alarms", 0))
     saved = data["archive"]
     archive.room.map_clue_found = saved["map_clue_found"]
     archive.room.map_collected = saved["map_collected"]

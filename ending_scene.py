@@ -31,7 +31,7 @@ class EndingScene:
         self.reporter = game.reporter
         self.start = self.reporter.x, self.reporter.y
         self.time = 0.0
-        self.headline = Text(52)
+        self.headline = Text(38)
         self.reporter.direction = "right"
         self.pursuers = [guard for guard in sorted(game.guards, key=lambda guard: guard.y)
                          if guard.active]
@@ -107,8 +107,8 @@ class EndingScene:
 
     def draw_edition(self):
         ui = self.game.ui
+        page = self.game.edition()
         count = self.game.bonus_records()
-        verified = count == 3
         panel(0, 0, 1280, 720, NIGHT)
         panel(258, 141, 780, 436, (4, 9, 12))
         panel(250, 151, 780, 436, PAPER)
@@ -117,16 +117,56 @@ class EndingScene:
         ui.small.draw(286, 545, "새벽판", RUST)
         ui.heading.draw(640, 546, "새벽일보", INK, "center")
         ui.small.draw(994, 545, "사회면", INK, "right")
-        title = "기부금의 행방 드러나" if verified else "저택 비밀 장부 확보"
-        lead = ("장부와 반출 기록을 대조해 기부금의 흐름을 확인했다." if verified else
-                "취재진이 저택에서 입수한 장부를 분석하고 있다.")
-        self.headline.draw(286, 432, title, INK)
-        ui.body.draw(286, 364, lead, INK)
-        panel(286, 317, 708, 1, (160, 135, 101))
-        ui.small.draw(286, 273, "현장에서 입수한 자료", RUST)
-        ui.body.draw(286, 233, f"기밀문서  /  보조 기록 {count}건", INK)
+        rows = self.headline_rows(page.headline)
+        top = 476 if len(rows) == 2 else 462
+        for index, row in enumerate(rows):
+            self.headline.draw(286, top - 42 * index, row, INK)
+        y = top - 42 * len(rows) - 6
+        if page.subhead:
+            ui.small.draw(286, y, page.subhead, RUST)
+            y -= 26
+        for row in ui.small.wrap(page.lead, 708)[:2]:
+            ui.small.draw(286, y, row, INK)
+            y -= 21
+        photos = self.game.album.front_page()
+        source = f"현장 사진 {len(photos)}장  /  기밀문서  /  보조 기록 {count}건"
+        if page.verified:
+            source += "  ·  교차 검증"
+        ui.small.draw(286, 322, source, RUST)
+        panel(286, 309, 708, 1, (160, 135, 101))
+        self.draw_photos(photos)
         fade = 1 - ramp(self.time, self.WORLD_CUT, self.WORLD_CUT + .48)
         panel(0, 0, 1280, 720, NIGHT, 255 * fade)
+
+    def headline_rows(self, text, width=708):
+        if self.headline.measure(text)[0] <= width:
+            return [text]
+        # Break after the comma or ellipsis, where a newspaper headline would.
+        for mark in ("… ", ", "):
+            if mark in text:
+                first, rest = text.split(mark, 1)
+                return [first + mark.strip(), rest]
+        return self.headline.wrap(text, width)[:2]
+
+    def draw_photos(self, photos):
+        ui = self.game.ui
+        if not photos:
+            panel(286, 180, 708, 116, (205, 189, 156))
+            ui.small.draw(640, 238, "실을 수 있는 현장 사진이 없다", (112, 98, 76), "center")
+            return
+        width, height, gap = 224, 112, 18
+        for index, photo in enumerate(photos):
+            x = 286 + index * (width + gap)
+            panel(x - 3, 180, width + 6, height + 6, INK)
+            if photo.image is not None:
+                photo.image.draw(x + width / 2, 183 + height / 2, width, height)
+            else:
+                panel(x, 183, width, height, (58, 60, 58))
+                ui.small.draw(x + width / 2, 183 + height / 2, "사진 원본 없음", PAPER, "center")
+            if photo.evidence:
+                panel(x + 6, 183 + height - 24, 46, 18, RUST)
+                ui.small.draw(x + 29, 183 + height - 15, "증거", PAPER, "center")
+            ui.small.draw(x + width / 2, 163, ui.small.fit(photo.caption, width), INK, "center")
 
     def close(self):
         self.camera.close()

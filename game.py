@@ -29,6 +29,7 @@ FORWARD_DURATION = .66
 class RunStats:
     elapsed: float = 0.0
     retries: int = 0
+    camera_alarms: int = 0
 
 
 class Game:
@@ -517,6 +518,7 @@ class Game:
 
     def camera_alarm(self):
         position = (self.reporter.x, self.reporter.y)
+        self.run_stats.camera_alarms += 1
         self.feedback.sound("alarm")
         for guard in self.guards:
             if guard.active:
