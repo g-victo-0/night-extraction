@@ -228,6 +228,14 @@ class CampaignToolsTests(unittest.TestCase):
         self.app.update(workshop.circuit.COMPLETION_HOLD, 0, 0)
         self.assertFalse(workshop.circuit_open)
         self.assertIn("workshop-power", workshop.journal.entries)
+        start = (workshop.reporter.x, workshop.reporter.y)
+        self.app.update(workshop.SHUTDOWN_WAVE / 2, 1, 0)
+        self.assertEqual((workshop.reporter.x, workshop.reporter.y), start)
+        self.assertLess(workshop.room.trap_light(560, 414), workshop.room.trap_light(1500, 414))
+        self.assertFalse(workshop.room.trap_at(560, 414))
+        self.app.update(workshop.SHUTDOWN_VIEW, 0, 0)
+        self.assertIsNone(workshop.shutdown_time)
+        self.assertEqual(workshop.room.trap_light(1500, 414), 0)
 
     def test_fast_circuit_drag_fills_crossed_panels_without_jumping_a_blocker(self):
         workshop = self.app.game = Restoration(self.gallery)

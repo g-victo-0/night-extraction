@@ -19,7 +19,6 @@ class PowerTrace:
         self.path = [self.START]
         self.cursor = None
         self.status = ""
-        self.feedback_time = 0.0
 
     @property
     def solved(self):
@@ -106,7 +105,7 @@ class PowerTrace:
                   (x + cut, y + size), (x, y + size - cut), (x, y + cut)]
         cls.polygon(renderer, points, color)
 
-    def draw(self, ui):
+    def draw(self, ui, *, surge=None):
         panel(0, 0, 1280, 720, (5, 15, 25), 230)
         cyan = (99, 217, 235)
         for i in range(14):
@@ -154,10 +153,29 @@ class PowerTrace:
         ui.small.draw(640, 571, "시작에서 회색 패널을 전부 켜고 코어까지 이동하세요.", MUTED, "center")
         ui.body.draw(640, 543, f"{count:02d} / {len(self.CELLS) - 2:02d}", cyan, "center")
         panel(365, 172, 550, 1, (61, 99, 113))
-        ui.small.draw(640, 147, self.status or "클릭·드래그 / 방향키   R 초기화   Q 닫기",
-                      (252, 208, 124) if self.status else MUTED, "center")
-        if self.solved:
+        status = "전원 차단 중" if surge is not None else self.status
+        ui.small.draw(640, 147, status or "클릭·드래그 / 방향키   R 초기화   Q 닫기",
+                      (252, 208, 124) if status else MUTED, "center")
+        if surge is not None:
+            self.draw_surge(surge)
+        elif self.solved:
             panel(389, 332, 502, 56, (10, 37, 51), 239)
             panel(389, 386, 502, 1, cyan)
             panel(389, 332, 502, 1, cyan)
-            ui.heading.draw(640, 360, "회로 연결 완료", (162, 239, 241), "center")
+            ui.heading.draw(640, 360, self.status or "회로 연결 완료", (162, 239, 241), "center")
+
+    def draw_surge(self, progress):
+        points = [(self.LEFT + (cell % 5 + .5) * self.CELL,
+                   self.TOP - (cell // 5 + .5) * self.CELL) for cell in self.path]
+        head = min(1, progress / .8) * (len(points) - 1)
+        fade = min(1, (1 - progress) * 8)
+        for i, ((x, y), (end_x, end_y)) in enumerate(zip(points, points[1:])):
+            length = max(0, min(1, head - i))
+            if not length:
+                break
+            end_x, end_y = x + (end_x - x) * length, y + (end_y - y) * length
+            glow = max(.18, 1 - (head - i) / 6) * fade
+            panel(min(x, end_x) - 4, min(y, end_y) - 4,
+                  abs(end_x - x) + 8, abs(end_y - y) + 8, (92, 199, 218), 178 * glow)
+            panel(min(x, end_x) - 1, min(y, end_y) - 1,
+                  abs(end_x - x) + 2, abs(end_y - y) + 2, (225, 248, 240), 245 * glow)

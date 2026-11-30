@@ -95,15 +95,15 @@ def alarm_lighting(room, elapsed, strength=1):
             diffuse_glow(lamp_x, y, 28, (255, 180, 95), opacity)
 
 
-def blackout_lighting(room, elapsed, reporter, guards, *, flashlight=False):
+def blackout_lighting(room, elapsed, reporter, guards, *, flashlight=False, strength=1):
     """Use restrained moonlit darkness and warm, moving searchlights."""
     from ui import panel
-    panel(0, 0, 1280, 720, (8, 15, 27), 112)
+    panel(0, 0, 1280, 720, (8, 15, 27), 112 * strength)
     for guard in guards:
         if guard.active:
             dx, dy = DIRECTIONS[guard.direction]
             light_fan((guard.x, guard.y), math.atan2(dy, dx), math.radians(19),
-                      min(240, guard.RANGE), room, (242, 232, 207), 78, rim_alpha=0)
+                      min(240, guard.RANGE), room, (242, 232, 207), round(78 * strength), rim_alpha=0)
     if flashlight and not reporter.hidden:
         dx, dy = DIRECTIONS[reporter.direction]
         light_fan((reporter.x, reporter.y), math.atan2(dy, dx), math.radians(30),

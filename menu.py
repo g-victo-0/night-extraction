@@ -148,6 +148,8 @@ class Application:
     def close_cinematics(self):
         self.finish_title_transition()
         self.passage_camera.close()
+        if isinstance(self.game, Restoration):
+            self.game.finish_shutdown()
         if self.capture is not None:
             self.capture.close()
             self.capture = None

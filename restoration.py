@@ -8,7 +8,9 @@ from map_geometry import feet_overlap
 from power_trace import PowerTrace
 from room import Archive, SCALE
 from ui import DARK, GOLD, LIGHT, MUTED, frame, heading_rule, panel
-from effects import blackout_lighting
+from effects import blackout_lighting, flashlight_beam
+from passage_camera import ease
+from scene_camera import SceneCamera
 
 NOTES = (
     "차단기의 시작점부터 모든 회색 단자를 지나 도착점에 이을 것.",
@@ -46,21 +48,41 @@ class Workshop(Archive):
         super().__init__("restoration")
         self.power = True
         self.pulse = 0.0
+        self.shutdown_progress = 1.0
+        switch = next(item for item in self.stations if item.name == "switch")
+        self.breaker_position = switch.x, switch.y
+        self.nearest_trap = min(self.trap_distance(max(left, min(right, switch.x)),
+                                                   max(bottom, min(top, switch.y)))
+                                for left, bottom, right, top in self.layout["hazards"])
+        self.farthest_trap = max(self.trap_distance(x, y) for left, bottom, right, top in self.layout["hazards"]
+                                 for x in (left, right) for y in (bottom, top))
+
+    def trap_distance(self, x, y):
+        switch_x, switch_y = self.breaker_position
+        return math.hypot(x - switch_x, y - switch_y)
+
+    def trap_light(self, x, y):
+        if self.power:
+            return 1.0
+        # Sweep from the breaker outward, leaving only the dim inactive indicator.
+        fraction = (self.trap_distance(x, y) - self.nearest_trap) / (self.farthest_trap - self.nearest_trap)
+        return 1 - ease((self.shutdown_progress - .83 * fraction) / .17)
 
     def trap_at(self, x, y):
         return self.power and any(feet_overlap(x, y, rect) for rect in self.layout["hazards"])
 
     def draw_atmosphere(self, reporter, guards):
-        if not self.power:
-            blackout_lighting(self, self.pulse, reporter, guards)
+        if not self.power and self.shutdown_progress > 0:
+            blackout_lighting(self, self.pulse, reporter, guards, strength=ease(self.shutdown_progress))
 
     def draw_floor_details(self):
         for left, bottom, right, top in self.layout["hazards"]:
             x, y, w, h = (left * SCALE, bottom * SCALE, (right - left) * SCALE, (top - bottom) * SCALE)
-            light = (228, 102, 53) if self.power else (76, 126, 112)
             panel(x, y, w, h, (18, 24, 24))
             if w < 12 or h < 15:
-                panel(x, y, w, h, light, 180)
+                panel(x, y, w, h, (76, 126, 112), 180)
+                light = self.trap_light((left + right) / 2, (bottom + top) / 2)
+                panel(x, y, w, h, (228, 102, 53), 180 * light)
                 continue
             count = max(1, round(w / 42))
             cell = w / count
@@ -72,14 +94,19 @@ class Workshop(Archive):
                     rail = start + cell * bar / 5
                     panel(rail, y + 7, 3, h - 14, (68, 72, 64))
                     panel(rail, y + 7, 1, h - 14, (108, 106, 83))
-                panel(start + 4, y + 2, 4, 2, light)
-                if self.power:
-                    panel(start + 3, y + h - 5, cell - 6, 2, light, 150 + 55 * math.sin(self.pulse * 5))
+                light = self.trap_light((start + cell / 2) / SCALE, (bottom + top) / 2)
+                panel(start + 4, y + 2, 4, 2, (76, 126, 112))
+                if light:
+                    panel(start + 4, y + 2, 4, 2, (228, 102, 53), 255 * light)
+                    panel(start + 3, y + h - 5, cell - 6, 2, (228, 102, 53),
+                          light * (150 + 55 * math.sin(self.pulse * 5)))
 
 
 class Restoration(Game):
     north_destination = "gallery"
     return_destination = "archive-return"
+    SHUTDOWN_WAVE = .88
+    SHUTDOWN_VIEW = 1.20
 
     def __init__(self, previous):
         super().__init__(room=Workshop())
@@ -96,6 +123,8 @@ class Restoration(Game):
         self.switch_known = False
         self.circuit = PowerTrace()
         self.circuit_open = False
+        self.shutdown_time = None
+        self.shutdown_camera = SceneCamera()
         self.assembly_open = False
         self.dragged = None
         self.pointer = (0, 0)
@@ -104,7 +133,7 @@ class Restoration(Game):
 
     @property
     def modal_open(self):
-        return super().modal_open or self.circuit_open or self.assembly_open
+        return super().modal_open or self.circuit_open or self.assembly_open or self.shutdown_time is not None
 
     @property
     def badge(self):
@@ -112,6 +141,7 @@ class Restoration(Game):
 
     def close_panels(self):
         super().close_panels()
+        self.finish_shutdown()
         self.circuit_open = False
         self.circuit.cursor = None
         self.assembly_open = False
@@ -216,10 +246,25 @@ class Restoration(Game):
             return
         self.circuit.cursor = None
         self.room.power = False
+        self.room.shutdown_progress = 0.0
+        self.shutdown_time = 0.0
+        self.reporter.stop()
+        self.feedback.sound("switch")
         self.notify("전원 차단 · 복원실 함정이 모두 꺼졌다.")
         self.record("workshop-power", "복원실 전원 차단", ("우회 회로를 연결해 이 방의 함정을 차단했다.",))
 
+    def finish_shutdown(self):
+        if self.shutdown_time is not None:
+            self.shutdown_time = None
+            self.circuit_open = False
+            self.room.shutdown_progress = 1.0
+        self.shutdown_camera.close()
+
     def handle_key(self, key):
+        if self.shutdown_time is not None:
+            if key in (p.SDLK_SPACE, p.SDLK_ESCAPE):
+                self.finish_shutdown()
+            return True
         if self.assembly_open:
             if key == p.SDLK_ESCAPE or (key == p.SDLK_e and self.badge):
                 self.assembly_open = False
@@ -267,10 +312,15 @@ class Restoration(Game):
             self.dragged = None
 
     def update(self, dt, horizontal, vertical):
-        if self.circuit_open and self.circuit.solved:
-            self.circuit.feedback_time += dt
-            if self.circuit.feedback_time >= self.circuit.COMPLETION_HOLD:
+        if self.shutdown_time is not None:
+            self.shutdown_time += dt
+            room_time = self.shutdown_time - self.circuit.COMPLETION_HOLD
+            if room_time >= 0:
                 self.circuit_open = False
+                self.room.shutdown_progress = min(1, room_time / self.SHUTDOWN_WAVE)
+            if room_time >= self.SHUTDOWN_VIEW:
+                self.finish_shutdown()
+            return
         self.room.pulse += dt
         super().update(dt, horizontal, vertical)
         if not (self.rehearsal or self.caught or self.stage_complete or self.reporter.hidden):
@@ -339,6 +389,9 @@ class Restoration(Game):
             self.draw_piece(self.pointer[0] - 56, self.pointer[1] - 32, 112, 64, self.dragged)
 
     def draw_modal(self):
+        if self.shutdown_time is not None:
+            self.circuit.draw(self.ui, surge=self.shutdown_time / self.circuit.COMPLETION_HOLD)
+            return True
         if self.circuit_open:
             self.circuit.draw(self.ui)
             return True
@@ -346,6 +399,21 @@ class Restoration(Game):
             self.draw_assembly()
             return True
         return False
+
+    def draw(self):
+        if self.shutdown_time is None or self.shutdown_time < self.circuit.COMPLETION_HOLD:
+            super().draw()
+            return
+        time = self.shutdown_time - self.circuit.COMPLETION_HOLD
+        focus = ease(time / .36) * (1 - ease((time - .83) / .37))
+        switch_x, switch_y = self.room.breaker_position
+        x = 640 + (switch_x * SCALE - 640) * focus * .42
+        y = 360 + (280 - switch_y * SCALE) * focus
+        beam = flashlight_beam if self.flashlight_on else None
+        self.shutdown_camera.draw(lambda: self.room.draw(self.reporter, *self.guards, flashlight=beam,
+                                                        floor_overlay=self.floor_effect),
+                                  1 + .10 * focus, x, y)
+        self.ui.small.draw(1248, 28, "Space 건너뛰기", MUTED, "right")
 
     def draw_caught(self):
         self.ui.caught(self.notice or "경비에게 발각됐다")
