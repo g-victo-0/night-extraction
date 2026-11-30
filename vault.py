@@ -285,6 +285,9 @@ class Vault(CampaignRoom):
         self.ui.small.draw(x + 32, 218, "A/D 자리 선택 · W/S 또는 클릭으로 변경", MUTED)
         return True
 
+    def photo_subjects(self):
+        return {"north-door": "vault"} if self.safe_open else {}
+
     def map_labels(self):
         return {"north-door": "금고", "wall-locker": "사물함", "lockbox": "잠금 수납장"}
 

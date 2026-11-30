@@ -118,6 +118,7 @@ class Restoration(Game):
         self.progress = previous.progress
         self.run_stats = previous.run_stats
         self.journal = previous.journal
+        self.album = previous.album
         entry = ("서고 북문을 지나 복원실에 들어왔다." if previous.rehearsal
                  else "서고에서 확보한 북문 개방표로 복원실에 들어왔다.")
         self.record("restoration-entry", "복원실 진입",
@@ -361,6 +362,9 @@ class Restoration(Game):
     def update_guards(self, dt):
         self.room.dust.update_guard(self.guard, self.room)
         return super().update_guards(dt)
+
+    def photo_subjects(self):
+        return {"switch": "circuit"} if not self.room.power else {}
 
     def map_labels(self):
         return {"north-door": "북문", "wall-locker": "사물함",

@@ -8,6 +8,7 @@ import pico2d as p
 
 from gallery import Gallery
 from menu import Application
+from photo import Photo
 from restoration import Restoration
 from save_game import SaveSlot
 from vault import Vault
@@ -75,6 +76,7 @@ class SaveGameTests(unittest.TestCase):
         vault.seal.found.update((0, 1, 2))
         vault.known = vault.safe_open = True
         vault.campaign.documents = vault.campaign.alarm = vault.campaign.key_hint = True
+        vault.album.add(Photo("기밀문서고", "열린 금고 속 기밀문서", "vault"))
         self.move(app, "gallery-return")
         code = list(vault.code)
         journal = list(app.game.journal.entries)
@@ -102,6 +104,8 @@ class SaveGameTests(unittest.TestCase):
         self.assertEqual(loaded.vault.code, code)
         self.assertTrue(loaded.vault.safe_open and loaded.vault.known)
         self.assertEqual(game.bonus_records(), 2)
+        self.assertEqual(game.album.evidence, {"vault"})
+        self.assertIs(loaded.restoration.album, game.album)
 
     def test_new_game_and_ending_remove_the_checkpoint(self):
         app = self.application()

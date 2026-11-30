@@ -196,10 +196,11 @@ class Interface:
         width = max(self.small.measure(row)[0] for row in rows) + 36
         height = 18 * len(rows) + 14
         x = (1280 - width) / 2
-        frame(x, 27, width, height, (27, 35, 36))
-        panel(x + 1, 33, 2, height - 12, GOLD)
+        y = 124
+        frame(x, y, width, height, (27, 35, 36))
+        panel(x + 1, y + 6, 2, height - 12, GOLD)
         for index, row in enumerate(rows):
-            self.small.draw(x + 18, 27 + height - 15 - 18 * index, row)
+            self.small.draw(x + 18, y + height - 15 - 18 * index, row)
 
     def document_rows(self, paragraphs, width):
         rows, offset = [], 0
@@ -249,20 +250,32 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, flashlight_on, has_item=False, boost=0, quiet=False):
-        frame(20, 20, 356, 91)
+    def equipment(self, flashlight_on, has_item=False, boost=0, quiet=False, *, evidence=0):
+        frame(20, 20, 470, 91)
         self.small.draw(32, 94, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
         self.item_icon(self.flashlight_image, 47, 47, 34, 28)
-        self.small.draw(73, 49, "R  손전등 켜짐" if flashlight_on else "R  손전등", LIGHT if flashlight_on else MUTED)
-        panel(216, 36, 1, 31, GOLD)
+        self.small.draw(70, 49, "R 켜짐" if flashlight_on else "R 손전등", LIGHT if flashlight_on else MUTED)
+        panel(178, 36, 1, 31, GOLD)
+        self.camera_icon(201, 48)
+        self.small.draw(223, 49, f"F 증거 {evidence}/4", LIGHT if evidence else MUTED)
+        panel(334, 36, 1, 31, GOLD)
         if has_item:
-            self.item_icon(self.ampoule_image, 238, 48, 28, 33)
-            self.small.draw(258, 49, "Space  질주 앰풀", LIGHT)
+            self.item_icon(self.ampoule_image, 352, 48, 28, 33)
+            self.small.draw(370, 49, "Space 앰풀", LIGHT)
         else:
-            self.small.draw(233, 49, "아이템 없음", MUTED)
+            self.small.draw(350, 49, "아이템 없음", MUTED)
         if boost:
             panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
+
+    @staticmethod
+    def camera_icon(x, y):
+        panel(x - 13, y - 9, 26, 17, (36, 38, 38))
+        panel(x - 12, y - 8, 24, 15, (92, 96, 92))
+        panel(x - 8, y + 7, 7, 4, (92, 96, 92))
+        panel(x - 5, y - 5, 10, 10, (28, 30, 32))
+        panel(x - 3, y - 3, 6, 6, (126, 178, 196))
+        panel(x + 7, y + 3, 3, 2, (238, 222, 170))
 
     def hidden_locker(self, locker):
         x, y = locker.x * SCALE + 38, locker.y * SCALE - 50

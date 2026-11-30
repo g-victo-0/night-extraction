@@ -6,6 +6,7 @@ from pathlib import Path
 
 from archive_story import ArchiveProgress
 from game import Game
+from photo import Photo
 from gallery import Gallery
 from restoration import Restoration
 from vault import Vault
@@ -79,6 +80,8 @@ def snapshot(app, entry):
         "stats": {"elapsed": game.run_stats.elapsed, "retries": game.run_stats.retries},
         "progress": asdict(game.progress),
         "journal": [[key, title, list(lines)] for key, (title, lines) in game.journal.entries.items()],
+        # Pixels stay in memory; a continued run keeps each photo's caption and evidence.
+        "photos": [[photo.room, photo.caption, photo.evidence] for photo in game.album.photos],
         "rehearsal": game.rehearsal,
         "archive": {
             "map_clue_found": archive.room.map_clue_found,
@@ -186,6 +189,7 @@ def restore(app, data):
 
     # Restore the notebook last so room constructors cannot add entries out of order.
     archive.journal.entries = {key: (title, tuple(lines)) for key, title, lines in data["journal"]}
+    archive.album.photos[:] = [Photo(room, caption, evidence) for room, caption, evidence in data.get("photos", [])]
 
     entry = data["entry"]
     if entry == "archive-return":

@@ -30,6 +30,7 @@ class CampaignRoom(Game):
         self.progress = previous.progress
         self.run_stats = previous.run_stats
         self.journal = previous.journal
+        self.album = previous.album
         self.campaign = campaign
         self.special = None
         self.prompt = ""

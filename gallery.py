@@ -228,6 +228,9 @@ class Gallery(CampaignRoom):
             return
         super().draw()
 
+    def photo_subjects(self):
+        return {"shipment-ledger": "ledger"} if self.solved else {}
+
     def map_labels(self):
         labels = {"north-door": "북문", "wall-locker": "사물함", "escape-door": "비상문"}
         if self.campaign.key_hint and not self.campaign.key:

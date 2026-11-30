@@ -11,10 +11,11 @@ from guard import SightGuard
 from investigation_map import draw_investigation_map
 from player import Reporter
 from room import Archive
-from ui import Interface, frame, panel
+from ui import INK, Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 from security_camera import SecurityCamera
+from photo import Album, Photo, capture, judge, screen_rect
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -45,6 +46,10 @@ class Game:
         camera = self.room.layout.get("camera", self.CAMERA)
         self.camera = SecurityCamera(camera["position"], camera["facing"]) if camera else None
         self.run_stats = RunStats()
+        self.album = Album()
+        self.photo_pending = None
+        self.last_photo = None
+        self.photo_flash = self.photo_preview = 0.0
         self.progress = ArchiveProgress()
         self.case = LedgerCase(seed)
         transfer = self.case.records[self.case.anomalies()[0]]
@@ -82,7 +87,7 @@ class Game:
         self.hinted = set()
         self.journal.add("purpose", "기자의 취재 메모", "기부금이 개인 회사로 흘러간다는 제보를 받았다.",
                          "자정에 남문이 잠겼다. 북쪽 복원실로 나갈 길을 찾아야 한다.",
-                         "WASD 이동 · E 조사 · R 손전등 · Space 아이템")
+                         "WASD 이동 · E 조사 · R 손전등 · F 사진 · Space 아이템")
 
     @property
     def modal_open(self):
@@ -136,6 +141,29 @@ class Game:
 
     def use_item(self):
         self.notify("가방의 아이템 칸이 비어 있다.")
+
+    def photo_subjects(self):
+        """Targets that count as evidence right now, mapped to their evidence key."""
+        return {"southeast-books": "transfer"} if self.progress.north_code_found else {}
+
+    def take_photo(self):
+        if self.reporter.hidden:
+            self.notify("사물함 안에서는 사진을 찍을 수 없다.")
+            return
+        evidence, caption = judge(self)
+        photo = Photo(self.room.name, caption, evidence)
+        self.album.add(photo)
+        self.photo_pending = self.last_photo = photo
+        self.photo_flash, self.photo_preview = .35, 2.2
+        self.feedback.sound("shutter")
+        if evidence:
+            self.record(f"photo-{evidence}", f"증거 사진 · {caption}",
+                        (f"{self.room.name}에서 촬영했다.", "엔딩 신문 1면에 실릴 수 있다."))
+            self.notify(f"찰칵 · 증거 사진 확보: {caption}")
+        elif caption.startswith("너무 어두워"):
+            self.notify("찰칵 · 너무 어두워 알아볼 수 없다. R로 손전등을 켜고 다시 찍자.")
+        else:
+            self.notify("찰칵 · 사진을 찍었지만 증거는 보이지 않는다.")
 
     def toggle_flashlight(self):
         self.feedback.sound("switch")
@@ -382,6 +410,8 @@ class Game:
             self.use_flashlight()
         elif key == pico2d.SDLK_SPACE and not self.map_open:
             self.use_item()
+        elif key == pico2d.SDLK_f and not self.map_open:
+            self.take_photo()
         return True
 
     def objective(self):
@@ -402,6 +432,8 @@ class Game:
     def update(self, dt, horizontal, vertical):
         self.feedback.update(dt, self)
         self.toast_time = max(0, self.toast_time - dt)
+        self.photo_flash = max(0.0, self.photo_flash - dt)
+        self.photo_preview = max(0.0, self.photo_preview - dt)
         self.noise_time = max(0, self.noise_time - dt)
         if not self.caught:
             self.reporter.speed_multiplier = 1.4 if self.boost > 0 else 1.0
@@ -547,6 +579,24 @@ class Game:
             title = "책장 · 조사함"
         return title, "책장 조사하기"
 
+    def draw_photo_preview(self):
+        photo = self.last_photo
+        lift = min(1, (2.2 - self.photo_preview) / .25)
+        alpha = 255 * min(1, self.photo_preview / .4)
+        x, y = 1046, 104 + 14 * lift
+        panel(x + 5, y - 5, 210, 172, (5, 10, 13), alpha * .6)
+        panel(x, y, 210, 172, (238, 232, 216), alpha)
+        panel(x + 8, y + 34, 194, 130, (24, 28, 30), alpha)
+        if photo.image is not None:
+            photo.image.opacify(alpha / 255)
+            photo.image.draw(x + 105, y + 99, 194, 130)
+            photo.image.opacify(1)
+        if photo.evidence:
+            panel(x + 14, y + 140, 46, 18, (150, 46, 34), alpha)
+            self.ui.small.draw(x + 37, y + 149, "증거", (246, 230, 205), "center", alpha=alpha)
+        self.ui.small.draw(x + 105, y + 17, self.ui.small.fit(photo.caption, 190),
+                           INK if photo.evidence else (96, 92, 84), "center", alpha=alpha)
+
     def draw_caught(self):
         self.ui.caught()
 
@@ -558,7 +608,8 @@ class Game:
             self.ui.noise_ripple(1240, 569, self.noise_time)
 
     def draw_equipment(self):
-        self.ui.equipment(self.flashlight_on, self.has_item, self.boost, self.reporter.quiet)
+        self.ui.equipment(self.flashlight_on, self.has_item, self.boost, self.reporter.quiet,
+                          evidence=len(self.album.evidence))
 
     def floor_effect(self):
         pass
@@ -566,6 +617,12 @@ class Game:
     def draw(self):
         beam = flashlight_beam if self.flashlight_on and not self.reporter.hidden else None
         self.room.draw(self.reporter, *self.guards, flashlight=beam, floor_overlay=self.draw_floor)
+        if self.photo_pending is not None:
+            # Copy the frame before any HUD is drawn over it.
+            self.photo_pending.image = capture(screen_rect(self.reporter))
+            self.photo_pending = None
+        if self.photo_flash:
+            panel(0, 0, 1280, 720, (255, 252, 240), 230 * self.photo_flash / .35)
         if self.camera and not (self.caught or self.stage_complete):
             self.camera.draw_alarm()
         if not (self.modal_open or self.caught or self.stage_complete):
@@ -605,6 +662,8 @@ class Game:
         self.feedback.draw_hud(self)
         if self.toast_time > 0:
             self.ui.toast(self.toast)
+        if self.photo_preview and self.last_photo is not None:
+            self.draw_photo_preview()
         if self.reporter.hidden:
             self.ui.hidden_locker(self.room.locker)
             return
