@@ -13,6 +13,7 @@ from player import Reporter
 from room import Archive
 from ui import Interface, frame, panel
 from game_feedback import Feedback
+from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -70,6 +71,9 @@ class Game:
         self.focus_time = 0.0
         self.hide_exit = None
         self.return_pose = None
+        self.hint_objective = None
+        self.hint_clock = 0.0
+        self.hinted = set()
         self.journal.add("purpose", "기자의 취재 메모", "기부금이 개인 회사로 흘러간다는 제보를 받았다.",
                          "자정에 남문이 잠겼다. 북쪽 복원실로 나갈 길을 찾아야 한다.",
                          "WASD 이동 · E 조사 · 1번 손전등 · R 켜기/끄기")
@@ -400,6 +404,7 @@ class Game:
         if self.caught:
             return
         self.run_stats.elapsed += dt
+        self.update_hint(dt)
         if not self.modal_open and not self.reporter.hidden:
             start = self.reporter.x, self.reporter.y
             self.reporter.update(dt, horizontal, vertical, self.room)
@@ -423,6 +428,27 @@ class Game:
             self.focus_name, self.focus_time = name, 0.0
         if target:
             self.focus_time = min(0.16, self.focus_time + dt)
+
+    def update_hint(self, dt):
+        if self.rehearsal:
+            return
+        objective = self.objective()
+        if objective != self.hint_objective:
+            self.hint_objective, self.hint_clock = objective, 0.0
+            return
+        self.hint_clock += dt
+        if self.hint_clock < HINT_DELAY or objective in self.hinted:
+            return
+        lines = hint_for(objective)
+        if lines is None:
+            return
+        self.hinted.add(objective)
+        # Keep one hint page and move it to the end so it opens next to the newest records.
+        self.journal.entries.pop(HINT_KEY, None)
+        self.journal.add(HINT_KEY, HINT_TITLE, f"지금 할 일 · {objective}", *lines)
+        self.journal_index = len(self.journal) - 1
+        self.feedback.record(f"{HINT_KEY}:{objective}", HINT_TITLE)
+        self.notify("한참 머물렀다 · J 수첩에 다음 단서를 정리해 두었다.")
 
     def update_exit_animation(self):
         if self.next_room in FORWARD_DESTINATIONS:
