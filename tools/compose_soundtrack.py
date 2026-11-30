@@ -1,7 +1,7 @@
 """Render original, deterministic music. Requires NumPy only when rebuilding assets.
 
 Five 16-bit stereo WAVs; the stealth and tension stems share a 48-second grid.
-The escape track plays after the documents are taken: 120 BPM, 32 seconds.
+The escape track plays after the documents are taken: 120 BPM, 32 seconds,\nwith a soft siren wail over driving bass and drums.
 No external recordings, samples or runtime synthesis dependencies.
 """
 from pathlib import Path
@@ -89,31 +89,52 @@ def write(name, data, target_rms=.105):
             "loop_step": round(float(np.max(np.abs(data[0]-data[-1]))), 6)}
 
 
+def siren(seconds, low=560, high=820, period=2.0, gain=.055):
+    """A soft wailing siren: a sine that glides up and down, panned slowly side to side.
+
+    Kept below 1 kHz with only a faint second harmonic so it reads as an alarm without
+    the piercing edge of a real siren.
+    """
+    t = np.arange(round(seconds * RATE)) / RATE
+    sweep = .5 - .5 * np.cos(2 * np.pi * t / period)
+    frequency = low + (high - low) * sweep
+    phase = 2 * np.pi * np.cumsum(frequency) / RATE
+    tone = np.sin(phase) + .12 * np.sin(2 * phase)
+    # Breathe with the sweep so the top of each wail is the loudest point.
+    tone *= gain * (.55 + .45 * sweep)
+    pan = .5 * np.sin(2 * np.pi * t / (period * 4))
+    left, right = np.sqrt((1 - pan) / 2), np.sqrt((1 + pan) / 2)
+    return np.stack((tone * left, tone * right), axis=1)
+
+
 def escape_track():
-    """Driving chase music: eighth-note bass, kick and hats, and a two-note siren figure."""
+    """Escape music after the documents are taken: siren, driving bass and heavy drums."""
     beat = .5
     bar_length = beat * 4
-    track = np.zeros((round(RATE * bar_length * 16), 2), dtype=np.float64)
+    length = round(RATE * bar_length * 16)
+    track = np.zeros((length, 2), dtype=np.float64)
     for bar in range(16):
         chord = CHORDS[bar % 4]
         at = bar * bar_length
         root = chord[0] - 12
-        for j in range(8):
-            pitch = root if j % 2 == 0 else root + 12
-            add(track, at + j * beat / 2, pitch, .24, .12 if j % 2 == 0 else .07, 0, 'bass')
+        # Sixteenth-note bass gallop: low root with an octave pick-up.
         for j in range(16):
-            add(track, at + j * beat / 4 + .004, 0, .09, .07 if j % 2 else .04, .35, 'tick')
-        for j in (0, 1.5, 2, 3.5):
-            add(track, at + j * beat, 0, .35, .16 if j in (0, 2) else .1, 0, 'drum')
-        siren = (chord[-1] + 12, chord[-2] + 12)
-        for j in range(4):
-            add(track, at + j * beat, siren[j % 2], .42, .05, -.4 if j % 2 else .4, 'pluck')
-        add(track, at, chord[1], bar_length * .9, .04, -.3, 'pad')
-        add(track, at, chord[2], bar_length * .9, .035, .3, 'pad')
+            pitch = root if j % 4 != 3 else root + 12
+            add(track, at + j * beat / 4, pitch, .16, .13 if j % 4 == 0 else .08, 0, 'bass')
+        # Low drums on every beat, doubled at the end of each bar.
+        for j in (0, 1, 2, 3, 3.5):
+            add(track, at + j * beat, 0, .4, .2 if j in (0, 2) else .14, 0, 'drum')
+        for j in range(8):
+            add(track, at + j * beat / 2 + .004, 0, .08, .05 if j % 2 else .03, .3, 'tick')
+        # Low stabs keep the minor harmony without adding high frequencies.
+        for j, pitch in enumerate(chord[1:3]):
+            add(track, at, pitch - 12, bar_length * .45, .05, -.3 + .6 * j, 'pad')
         if bar % 4 == 3:
-            # A short roll into the next phrase.
-            for j in range(8):
-                add(track, at + 3 * beat + j * beat / 8, 0, .07, .05 + j * .012, -.2, 'tick')
+            # Tom roll into the next phrase.
+            for j in range(6):
+                add(track, at + 3 * beat + j * beat / 6, 0, .2, .08 + j * .02, -.3 + j * .12, 'drum')
+    # One wail per bar, locked to the loop so it repeats seamlessly.
+    track += siren(length / RATE, period=bar_length)
     return track
 
 
@@ -165,7 +186,7 @@ def main():
             add(ending, bar*BAR+BEAT*2, chord[-1]+12, 3.6, .065, .16)
     report['music-ending'] = write('music-ending', ending, .10)
     # Rendered last so the shared noise generator gives the earlier tracks the same samples.
-    report['music-escape'] = write('music-escape', escape_track(), .11)
+    report['music-escape'] = write('music-escape', escape_track(), .12)
     (OUT/'soundtrack.json').write_text(json.dumps({"bpm": 80, "escape_bpm": 120, "sample_rate": RATE,
         "composer": "Original procedural score for Night Extraction", "tracks": report},
         ensure_ascii=False, indent=2), encoding='utf-8')

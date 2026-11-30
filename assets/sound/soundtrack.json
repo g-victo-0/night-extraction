@@ -30,8 +30,8 @@
     },
     "music-escape": {
       "seconds": 32.0,
-      "peak_dbfs": -6.9,
-      "rms_dbfs": -19.17,
+      "peak_dbfs": -4.56,
+      "rms_dbfs": -18.42,
       "loop_step": 0.0
     }
   }
