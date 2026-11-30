@@ -15,7 +15,7 @@ from ui import INK, Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 from security_camera import SecurityCamera
-from photo import Album, Photo, capture, judge, screen_rect
+from photo import Album, Photo, capture, flash_witnesses, judge, screen_rect
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -151,20 +151,30 @@ class Game:
         if self.reporter.hidden:
             self.notify("사물함 안에서는 사진을 찍을 수 없다.")
             return
+        if self.album.film <= 0:
+            self.notify("필름을 다 썼다. 더 찍을 수 없다.")
+            return
+        self.album.film -= 1
         evidence, caption = judge(self)
         photo = Photo(self.room.name, caption, evidence)
         self.album.add(photo)
         self.photo_pending = self.last_photo = photo
         self.photo_flash, self.photo_preview = .35, 2.2
         self.feedback.sound("shutter")
+        witnesses = flash_witnesses(self)
+        position = (self.reporter.x, self.reporter.y)
+        for guard in witnesses:
+            guard.hear(position, lure=True)
+        warning = " · 플래시를 본 경비가 다가온다" if witnesses else ""
+        film = f" · 필름 {self.album.film}장 남음"
         if evidence:
             self.record(f"photo-{evidence}", f"증거 사진 · {caption}",
                         (f"{self.room.name}에서 촬영했다.", "엔딩 신문 1면에 실릴 수 있다."))
-            self.notify(f"찰칵 · 증거 사진 확보: {caption}")
+            self.notify(f"찰칵 · 증거 사진 확보: {caption}{film}{warning}")
         elif caption.startswith("너무 어두워"):
-            self.notify("찰칵 · 너무 어두워 알아볼 수 없다. R로 손전등을 켜고 다시 찍자.")
+            self.notify(f"찰칵 · 너무 어두워 알아볼 수 없다. R로 손전등을 켜고 다시 찍자.{film}{warning}")
         else:
-            self.notify("찰칵 · 사진을 찍었지만 증거는 보이지 않는다.")
+            self.notify(f"찰칵 · 사진을 찍었지만 증거는 보이지 않는다.{film}{warning}")
 
     def toggle_flashlight(self):
         self.feedback.sound("switch")
@@ -611,7 +621,7 @@ class Game:
 
     def draw_equipment(self):
         self.ui.equipment(self.flashlight_on, self.has_item, self.boost, self.reporter.quiet,
-                          evidence=len(self.album.evidence))
+                          evidence=len(self.album.evidence), film=self.album.film)
 
     def floor_effect(self):
         pass

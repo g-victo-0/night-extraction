@@ -83,6 +83,7 @@ def snapshot(app, entry):
         "journal": [[key, title, list(lines)] for key, (title, lines) in game.journal.entries.items()],
         # Pixels stay in memory; a continued run keeps each photo's caption and evidence.
         "photos": [[photo.room, photo.caption, photo.evidence] for photo in game.album.photos],
+        "film": game.album.film,
         "rehearsal": game.rehearsal,
         "archive": {
             "map_clue_found": archive.room.map_clue_found,
@@ -192,6 +193,7 @@ def restore(app, data):
     # Restore the notebook last so room constructors cannot add entries out of order.
     archive.journal.entries = {key: (title, tuple(lines)) for key, title, lines in data["journal"]}
     archive.album.photos[:] = [Photo(room, caption, evidence) for room, caption, evidence in data.get("photos", [])]
+    archive.album.film = int(data.get("film", archive.album.film))
 
     entry = data["entry"]
     if entry == "archive-return":

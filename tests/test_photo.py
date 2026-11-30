@@ -5,7 +5,7 @@ import pico2d as p
 
 from game import Game
 from gallery import Gallery
-from photo import Album, Photo
+from photo import FILM, FLASH_RADIUS, Album, Photo
 from restoration import Restoration
 from vault import Vault
 
@@ -82,6 +82,37 @@ class PhotoTests(unittest.TestCase):
         album.add(Photo("서고", "전표", "transfer"))
         album.add(Photo("기밀문서고", "금고 다시", "vault"))
         self.assertEqual([photo.caption for photo in album.front_page()], ["전표", "금고 다시", "a"])
+
+    def test_film_runs_out_and_is_shared_between_rooms(self):
+        self.face(self.archive, "southeast-books")
+        for _ in range(FILM - 1):
+            self.shoot(self.archive)
+        self.face(self.vault, "north-door")
+        self.shoot(self.vault)
+        self.assertEqual(self.vault.album.film, 0)
+        self.vault.handle_key(p.SDLK_f)
+        self.assertEqual(len(self.vault.album.photos), FILM)
+        self.assertIn("필름을 다 썼다", self.vault.toast)
+
+    def test_flash_draws_guards_that_can_see_it(self):
+        game = self.archive
+        guard = game.guard
+        guard.delay = 0
+        guard.x, guard.y = game.reporter.x + 150, game.reporter.y
+        self.assertTrue(game.room.line_clear((guard.x, guard.y), (game.reporter.x, game.reporter.y)))
+        game.handle_key(p.SDLK_f)
+        self.assertEqual(guard.state, "search")
+        self.assertEqual(guard.last_seen, (game.reporter.x, game.reporter.y))
+        self.assertIn("플래시", game.toast)
+
+    def test_distant_guards_ignore_the_flash(self):
+        game = self.archive
+        guard = game.guard
+        guard.delay = 0
+        guard.x, guard.y = game.reporter.x + FLASH_RADIUS + 50, game.reporter.y
+        game.handle_key(p.SDLK_f)
+        self.assertNotEqual(guard.state, "search")
+        self.assertNotIn("플래시", game.toast)
 
 
 if __name__ == "__main__":

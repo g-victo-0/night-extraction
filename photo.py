@@ -21,6 +21,8 @@ REACH = 330
 HALF_ANGLE = math.radians(42)
 FRAME_WIDTH, FRAME_HEIGHT = 300, 210
 FRAME_AHEAD = 125
+FILM = 8
+FLASH_RADIUS = 360
 
 
 @dataclass
@@ -36,6 +38,7 @@ class Album:
 
     def __init__(self):
         self.photos = []
+        self.film = FILM
 
     def add(self, photo):
         if photo.evidence:
@@ -53,6 +56,15 @@ class Album:
                           key=lambda photo: order.index(photo.evidence))
         others = [photo for photo in reversed(self.photos) if not photo.evidence]
         return (evidence + others)[:count]
+
+
+def flash_witnesses(game):
+    """Active guards close enough to see the camera flash with nothing in between."""
+    origin = game.reporter.x, game.reporter.y
+    return [guard for guard in game.guards
+            if guard.active and guard.delay <= 0
+            and math.dist(origin, (guard.x, guard.y)) <= FLASH_RADIUS
+            and game.room.line_clear((guard.x, guard.y), origin)]
 
 
 def frame_center(reporter):

@@ -250,8 +250,8 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, flashlight_on, has_item=False, boost=0, quiet=False, *, evidence=0):
-        frame(20, 20, 470, 91)
+    def equipment(self, flashlight_on, has_item=False, boost=0, quiet=False, *, evidence=0, film=8):
+        frame(20, 20, 528, 91)
         self.small.draw(32, 94, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
         self.item_icon(self.flashlight_image, 47, 47, 34, 28)
@@ -259,12 +259,13 @@ class Interface:
         panel(178, 36, 1, 31, GOLD)
         self.camera_icon(201, 48)
         self.small.draw(223, 49, f"F 증거 {evidence}/4", LIGHT if evidence else MUTED)
-        panel(334, 36, 1, 31, GOLD)
+        self.small.draw(323, 49, f"필름 {film}", LIGHT if film else (226, 128, 104))
+        panel(392, 36, 1, 31, GOLD)
         if has_item:
-            self.item_icon(self.ampoule_image, 352, 48, 28, 33)
-            self.small.draw(370, 49, "Space 앰풀", LIGHT)
+            self.item_icon(self.ampoule_image, 410, 48, 28, 33)
+            self.small.draw(428, 49, "Space 앰풀", LIGHT)
         else:
-            self.small.draw(350, 49, "아이템 없음", MUTED)
+            self.small.draw(408, 49, "아이템 없음", MUTED)
         if boost:
             panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
 
