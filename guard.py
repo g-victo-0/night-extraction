@@ -60,6 +60,7 @@ class SightGuard:
         self.moving = False
         self.delay = 1.5
         self.known_locker = False
+        self.tracking_footprints = False
         self.last_seen = (self.x, self.y)
 
     def activate(self):
@@ -109,6 +110,7 @@ class SightGuard:
         self.search_duration = duration
         self.path_goal = None
         self.light_look = 0.0
+        self.tracking_footprints = False
 
     def resume_route(self):
         self.state = "return"
@@ -116,9 +118,10 @@ class SightGuard:
         self.path_goal = None
 
     def can_see(self, player, room):
-        if player.hidden:
-            return False
-        dx, dy = player.x - self.x, player.y - self.y
+        return not player.hidden and self.can_see_point((player.x, player.y), room)
+
+    def can_see_point(self, position, room):
+        dx, dy = position[0] - self.x, position[1] - self.y
         distance = math.hypot(dx, dy)
         if distance > self.RANGE:
             return False
@@ -126,7 +129,7 @@ class SightGuard:
             facing = DIRECTIONS[self.direction]
             if (dx * facing[0] + dy * facing[1]) / distance < math.cos(self.HALF_ANGLE):
                 return False
-        return room.line_clear((self.x, self.y), (player.x, player.y))
+        return room.line_clear((self.x, self.y), position)
 
     def notice_hiding(self, position):
         self.remember_patrol()
@@ -233,6 +236,7 @@ class SightGuard:
                 self.remember_patrol()
                 self.state = "chase"
                 self.light_look = 0.0
+                self.tracking_footprints = False
                 self.chase_stall = 0
                 self.path_goal = None
             if self.state == "chase":

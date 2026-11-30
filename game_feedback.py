@@ -100,7 +100,14 @@ class Feedback:
                 continue
             x, y = guard.x * SCALE, guard.y * SCALE + 59
             color = (234, 174, 104) if state == "chase" else (213, 207, 164)
-            label = "추격" if state == "chase" else "빛 감지" if light_seen else "수색" if state == "search" else "의심"
+            if state == "chase":
+                label = "추격"
+            elif light_seen:
+                label = "빛 감지"
+            elif guard.tracking_footprints:
+                label = "발자국 확인"
+            else:
+                label = "수색" if state == "search" else "의심"
             panel(x - 24, y - 3, 48, 5, (14, 23, 29), 225)
             panel(x - 23, y - 2, 46 * (1 if state == "chase" else value), 3, color, 240)
             game.ui.small.draw(x, y + 12, label, color, "center")

@@ -3,6 +3,7 @@ import math
 
 import pico2d as p
 
+from dust_trail import DustTrail
 from game import Game
 from map_geometry import feet_overlap
 from power_trace import PowerTrace
@@ -48,6 +49,7 @@ class Workshop(Archive):
         super().__init__("restoration")
         self.power = True
         self.pulse = 0.0
+        self.dust = DustTrail(self.layout["dust"])
         self.shutdown_progress = 1.0
         switch = next(item for item in self.stations if item.name == "switch")
         self.breaker_position = switch.x, switch.y
@@ -76,6 +78,7 @@ class Workshop(Archive):
             blackout_lighting(self, self.pulse, reporter, guards, strength=ease(self.shutdown_progress))
 
     def draw_floor_details(self):
+        self.dust.draw()
         for left, bottom, right, top in self.layout["hazards"]:
             x, y, w, h = (left * SCALE, bottom * SCALE, (right - left) * SCALE, (top - bottom) * SCALE)
             panel(x, y, w, h, (18, 24, 24))
@@ -149,6 +152,7 @@ class Restoration(Game):
 
     def retry(self):
         super().retry()
+        self.room.dust.reset()
         self.notify("복원실 입구로 돌아왔다. 조사한 내용은 남아 있다.")
 
     def objective(self):
@@ -322,13 +326,19 @@ class Restoration(Game):
                 self.finish_shutdown()
             return
         self.room.pulse += dt
+        before = self.reporter.x, self.reporter.y
         super().update(dt, horizontal, vertical)
+        self.room.dust.advance(dt, before, (self.reporter.x, self.reporter.y))
         if not (self.rehearsal or self.caught or self.stage_complete or self.reporter.hidden):
             if self.room.trap_at(self.reporter.x, self.reporter.y):
                 self.notice = "함정이 작동했다"
                 self.fail(self.notice)
             else:
                 self.notice = ""
+
+    def update_guards(self, dt):
+        self.room.dust.update_guard(self.guard, self.room)
+        return super().update_guards(dt)
 
     def map_labels(self):
         return {"north-door": "북문", "wall-locker": "사물함",

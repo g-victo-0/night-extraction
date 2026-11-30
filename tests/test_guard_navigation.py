@@ -4,7 +4,8 @@ import unittest
 from unittest.mock import patch
 
 from guard import SightGuard
-from restoration import Workshop
+from game import Game
+from restoration import Restoration, Workshop
 from room import Archive
 
 
@@ -23,6 +24,29 @@ class GuardNavigationTests(unittest.TestCase):
         captured = guard.update(dt, self.player, self.room)
         self.assertFalse(self.room.blocks(guard.x, guard.y))
         return captured
+
+    def test_workshop_guard_follows_prints_only_to_edge_of_dust(self):
+        with patch("pico2d.load_font"):
+            game = Restoration(Game())
+        player, guard = game.reporter, game.guard
+        player.x, player.y, player.direction = 1180, 248, "right"
+        guard.x, guard.y, guard.direction = 1460, 465, "down"
+        guard.delay, guard.route_index = 2.2, 2
+        followed = set()
+        for frame in range(120):
+            horizontal = 1 if 5 <= frame < 23 else -1 if 30 <= frame < 62 else 0
+            vertical = -1 if 23 <= frame < 30 else 0
+            game.update(.06, horizontal, vertical)
+            if game.room.dust.following is not None:
+                followed.add(game.room.dust.following.index)
+        dust = game.room.dust
+        self.assertFalse(game.caught)
+        self.assertFalse(dust.contains((player.x, player.y)))
+        self.assertTrue(all(dust.contains(mark.position) for mark in dust.marks))
+        self.assertGreater(len(followed), 1)
+        self.assertEqual(max(followed), dust.marks[-1].index)
+        self.assertIsNone(dust.following)
+        self.assertIn(guard.state, ("return", "patrol"))
 
     def test_patrol_completes_two_rectangles_without_stalling(self):
         points = self.room.patrol
