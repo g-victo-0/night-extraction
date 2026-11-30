@@ -165,7 +165,7 @@ class CampaignToolsTests(unittest.TestCase):
         vault.update(0.1, 0, 0)
         self.assertEqual(vault.reporter.speed_multiplier, 1.4)
 
-    def test_vault_dark_seal_requires_light_with_the_flashlight_slot_selected(self):
+    def test_vault_seal_records_only_marks_scanned_with_the_flashlight(self):
         vault = self.app.game = self.app.vault = Vault(self.gallery)
         self.key(p.SDLK_2)
         self.inspect(vault, "seal-mark")
@@ -173,10 +173,23 @@ class CampaignToolsTests(unittest.TestCase):
         self.key(p.SDLK_r)
         self.assertFalse(vault.known)
         self.assertTrue(vault.campaign.ampoule)
+        self.key(p.SDLK_d)
+        self.assertFalse(vault.seal.found)
+        self.assertNotIn("vault-seal", vault.journal.entries)
         self.key(p.SDLK_1)
         self.key(p.SDLK_r)
+        self.assertEqual(vault.seal.found, {0})
+        self.assertFalse(vault.known)
+        self.assertIn("미확인", vault.journal.entries["vault-seal"][1][0])
+        self.key(p.SDLK_q)
+        self.inspect(vault, "seal-mark")
+        self.assertEqual(vault.seal.found, {0})
+        for x in vault.seal.MARK_X[1:]:
+            vault.handle_pointer(SimpleNamespace(type=p.SDL_MOUSEMOTION, x=x, y=719-vault.seal.MARK_Y))
         self.assertTrue(vault.known)
-        self.assertIn("vault-seal", vault.journal.entries)
+        self.assertNotIn("미확인", vault.journal.entries["vault-seal"][1][0])
+        self.key(p.SDLK_e)
+        self.assertIsNone(vault.special)
 
     def test_gallery_requires_two_clues_and_the_three_matching_rings(self):
         gallery = self.gallery

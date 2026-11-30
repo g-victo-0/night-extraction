@@ -7,6 +7,7 @@ import pico2d as p
 from alarm_scene import AlarmScene
 from campaign_clues import SYMBOLS
 from campaign_room import CampaignRoom
+from seal_inspection import SealInspection
 from ui import DARK, LIGHT, MUTED, frame, heading_rule
 from vault_gate import VaultRoom
 
@@ -32,6 +33,7 @@ class Vault(CampaignRoom):
         self.room.north_door.envelope = self.ui.envelope_image
         self.code = random.sample(range(len(SYMBOLS)), 3)
         self.known = False
+        self.seal = SealInspection()
         self.safe_open = False
         self.safe_time = 0.0
         self.collect_when_open = False
@@ -103,11 +105,13 @@ class Vault(CampaignRoom):
             return "열린 금고" if self.safe_open else "기밀 금고", "기밀문서 회수"
         return LABELS[item.name]
 
-    def reveal_mark(self):
-        self.known = True
-        code = "  ·  ".join(SYMBOLS[i] for i in self.code)
-        self.record("vault-seal", "정비함의 봉인 표식", (code, "왼쪽부터 순서대로 금고에 입력한다."))
-        self.read("정비함 안쪽의 봉인표", code, "왼쪽부터 차례로 금고에 입력한다.")
+    def scan_seal(self):
+        if self.seal.scan(self.flashlight_on):
+            self.known = len(self.seal.found) == len(self.code)
+            code = "  ·  ".join(self.seal.labels(self.code))
+            self.record("vault-seal", "정비함의 봉인 표식", (code, "왼쪽부터 순서대로 금고에 입력한다."))
+            if self.known:
+                self.feedback.sound("discovery")
 
     def handle_key(self, key):
         if self.intro is not None:
@@ -130,10 +134,9 @@ class Vault(CampaignRoom):
             self.room.map_collected = True
             self.read("기밀문서고 도면", "북쪽은 금고, 북동쪽은 경비용 수납장이다.", "Caps Lock으로 도면을 확인한다.")
         elif name == "seal-mark":
-            if self.known:
-                self.reveal_mark()
-            else:
-                self.read_by_light("어두운 정비함 안쪽", self.reveal_mark)
+            self.seal.reset_light()
+            self.open_special("seal-inspection", "")
+            self.feedback.sound("paper")
         elif name == "lockbox":
             if self.progress.guard_badge or self.rehearsal:
                 self.campaign.key_hint = True
@@ -161,6 +164,17 @@ class Vault(CampaignRoom):
                 self.open_special("vault", "세 표식의 순서를 맞춘다.")
 
     def special_key(self, key):
+        if self.special == "seal-inspection":
+            if key in (p.SDLK_1, p.SDLK_2):
+                self.selected_slot = key - p.SDLK_1
+            elif key == p.SDLK_r and self.selected_slot == 0:
+                self.toggle_flashlight()
+            elif key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
+                self.seal.move(-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)
+            elif key == p.SDLK_e and self.known:
+                self.special = None
+            self.scan_seal()
+            return
         if key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
             self.position = (self.position + (-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)) % 3
         elif key in (p.SDLK_w, p.SDLK_UP, p.SDLK_s, p.SDLK_DOWN):
@@ -189,6 +203,10 @@ class Vault(CampaignRoom):
     def handle_pointer(self, event):
         if self.intro is not None or self.handle_bag_click(event):
             return
+        if self.special == "seal-inspection":
+            self.seal.light = event.x, 719 - event.y
+            self.scan_seal()
+            return
         if self.special != "vault" or event.type != p.SDL_MOUSEBUTTONDOWN:
             return
         x, boxes = self.dial_layout()
@@ -203,7 +221,7 @@ class Vault(CampaignRoom):
             self.special_key(p.SDLK_e)
 
     @staticmethod
-    def draw_symbol(cx, cy, index):
+    def draw_symbol(cx, cy, index, *, shade=(231, 193, 122), light=None):
         def ellipse(rx, ry, dx=0, start=0, end=math.tau):
             return [(cx + dx + rx * math.cos(start + (end-start) * i / 24),
                      cy + ry * math.sin(start + (end-start) * i / 24)) for i in range(25)]
@@ -222,7 +240,19 @@ class Vault(CampaignRoom):
                      cy + (17 if i % 2 == 0 else 7) * math.cos(i * math.pi / 5)) for i in range(11)]
             outlines = [star]
         renderer = p.clear_canvas.__globals__["renderer"]
-        p.SDL_SetRenderDrawColor(renderer, 231, 193, 122, 255)
+        if light is not None:
+            p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_BLEND)
+            for line in outlines:
+                for (x, y), (end_x, end_y) in zip(line, line[1:]):
+                    alpha = light((x + end_x) / 2, (y + end_y) / 2)
+                    if alpha:
+                        p.SDL_SetRenderDrawColor(renderer, *shade, alpha)
+                        for offset in (0, 1):
+                            p.SDL_RenderDrawLine(renderer, round(x) + offset, 720 - round(y),
+                                                 round(end_x) + offset, 720 - round(end_y))
+            p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_NONE)
+            return
+        p.SDL_SetRenderDrawColor(renderer, *shade, 255)
         for line in outlines:
             for offset in (0, 1):
                 vertices = (p.SDL_Point * len(line))(
@@ -230,6 +260,9 @@ class Vault(CampaignRoom):
                 p.SDL_RenderDrawLines(renderer, vertices, len(vertices))
 
     def draw_modal(self):
+        if self.special == "seal-inspection":
+            self.seal.draw(self.ui, self.code, self.flashlight_on, self.draw_symbol)
+            return True
         if self.special != "vault":
             return super().draw_modal()
         x, boxes = self.dial_layout()
