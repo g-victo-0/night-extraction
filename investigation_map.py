@@ -16,6 +16,8 @@ RESERVE = (239, 155, 112)
 CLUE = (163, 223, 195)
 PLAYER = (250, 219, 141)
 OUTLINE = (20, 31, 38)
+CAMERA = (126, 196, 236)
+CAMERA_ALERT = (246, 98, 82)
 
 
 def project(point):
@@ -120,6 +122,37 @@ def draw_patrols(patrols, primary):
     p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_NONE)
 
 
+def camera_fan(vertices, camera, room, start, end, color, steps):
+    origin = (camera.x, camera.y)
+    edge = [project(room.ray_end(origin, start + (end - start) * i / steps, camera.RANGE))
+            for i in range(steps + 1)]
+    center = project(origin)
+    for a, b in zip(edge, edge[1:]):
+        triangle(vertices, color, center, a, b)
+
+
+def draw_camera(game):
+    """Show the whole sweep faintly and the camera's current view on top of it."""
+    camera = getattr(game, "camera", None)
+    if camera is None:
+        return False
+    sweep = camera.SWEEP + camera.HALF_ANGLE
+    color = CAMERA_ALERT if camera.alert else CAMERA
+    vertices = []
+    camera_fan(vertices, camera, game.room, camera.facing - sweep, camera.facing + sweep, (*CAMERA, 42), 28)
+    camera_fan(vertices, camera, game.room, camera.angle - camera.HALF_ANGLE,
+               camera.angle + camera.HALF_ANGLE, (*color, 130), 10)
+    center = project((camera.x, camera.y))
+    disc(vertices, center, 7, (*OUTLINE, 255))
+    disc(vertices, center, 5, (*color, 255))
+    renderer = p.clear_canvas.__globals__["renderer"]
+    array = (p.SDL_Vertex * len(vertices))(*vertices)
+    p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_BLEND)
+    p.SDL_RenderGeometry(renderer, None, array, len(array), None, 0)
+    p.SDL_SetRenderDrawBlendMode(renderer, p.SDL_BLENDMODE_NONE)
+    return True
+
+
 def draw_investigation_map(game):
     room, ui = game.room, game.ui
     frame(208, 75, 864, 570)
@@ -136,6 +169,7 @@ def draw_investigation_map(game):
             x, y = project((left, bottom))
             panel(x, y, (right - left) * SCALE, (top - bottom) * SCALE, hazard_color, 172)
 
+    has_camera = draw_camera(game)
     patrols = patrol_layers(game)
     draw_patrols(patrols, game.guard)
 
@@ -173,6 +207,9 @@ def draw_investigation_map(game):
     ui.small.draw(261, 95, "내 위치", PLAYER)
     if hints:
         ui.small.draw(370, 95, "?  조사 단서", CLUE)
+    if has_camera:
+        panel(500, 91, 8, 8, CAMERA)
+        ui.small.draw(517, 95, "카메라 감시 범위", CAMERA)
     if hazards:
         text = "함정 작동 중" if room.power else "함정 전원 차단"
         ui.small.draw(1036, 116, text, hazard_color, "right")
