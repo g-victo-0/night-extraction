@@ -10,6 +10,7 @@ CARDINAL = ("down", "left", "right", "up")
 DIAGONAL = ("down-right", "down-left", "up-right", "up-left")
 CELL = 160
 PIVOT = (80, 144)
+GUARD_DOWN_POSES = (2, 0, 1, None, 4, 5, 4, None)
 
 
 def pack(actor, stem, count, height, distance):
@@ -49,6 +50,15 @@ def pack(actor, stem, count, height, distance):
     atlas.update(image=f"{stem}-8way.png", size=list(sheet.size),
                  animations={"idle": {"frameCount": 1},
                              "walk": {"frameCount": count, "cycleDistance": distance}})
+    if actor == "sight_guard":
+        # The front-facing source repeats the same leading boot across several cells.
+        # Use a passing pose between steps and give one two-step cycle more distance.
+        prefix = "sight_guard.walk.down."
+        source_poses = [frames[prefix + str(i)] for i in range(count)]
+        passing_pose = frames["sight_guard.idle.down.0"]
+        for i, source_index in enumerate(GUARD_DOWN_POSES):
+            frames[prefix + str(i)] = passing_pose if source_index is None else source_poses[source_index]
+        atlas["animations"]["walk"]["cycleDistanceByDirection"] = {"down": 112}
     sheet.save(ASSETS / atlas["image"])
     (ASSETS / f"{stem}-8way.json").write_text(json.dumps(atlas, indent=2) + "\n", encoding="utf-8")
 

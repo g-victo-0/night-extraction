@@ -28,7 +28,7 @@ class GuardAnimationTests(unittest.TestCase):
             guard.distance = guard.gait_origin = 0
             guard.path, guard.path_goal = [], None
             frames = set()
-            for _ in range(48):
+            for _ in range(65):
                 guard.move_to(end, 95, 0.02)
                 self.assertFalse(self.game.room.blocks(guard.x, guard.y))
                 key = guard.sprite_key()
@@ -61,6 +61,20 @@ class GuardAnimationTests(unittest.TestCase):
             results.append((guard.distance, guard.sprite_key()))
         self.assertAlmostEqual(results[0][0], results[1][0])
         self.assertEqual(results[0][1], results[1][1])
+
+    def test_downward_stride_covers_more_ground_and_passes_between_contacts(self):
+        guard = self.game.guard
+        guard.moving = True
+        guard.distance = 10
+        guard.direction = "right"
+        self.assertTrue(guard.sprite_key().endswith(".1"))
+        guard.direction = "down"
+        self.assertTrue(guard.sprite_key().endswith(".0"))
+        frames = guard.atlas["frames"]
+        idle = frames["sight_guard.idle.down.0"]["rect"]
+        for distance in (42, 98):
+            guard.distance = distance
+            self.assertEqual(frames[guard.sprite_key()]["rect"], idle)
 
     def test_small_diagonal_corrections_do_not_flip_facing_each_frame(self):
         guard = self.game.guard

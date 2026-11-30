@@ -318,6 +318,7 @@ class SightGuard:
         if not self.moving:
             return f"sight_guard.idle.{self.direction}.0"
         animation = self.atlas["animations"]["walk"]
-        distance_per_frame = animation["cycleDistance"] / animation["frameCount"]
+        cycle_distance = animation.get("cycleDistanceByDirection", {}).get(self.direction, animation["cycleDistance"])
+        distance_per_frame = cycle_distance / animation["frameCount"]
         frame = int((self.distance - self.gait_origin) / distance_per_frame) % animation["frameCount"]
         return f"sight_guard.walk.{self.direction}.{frame}"
