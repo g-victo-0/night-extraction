@@ -55,6 +55,26 @@ class ApplicationPauseTests(unittest.TestCase):
         self.assertFalse(self.app.game.flashlight_on)
         self.assertNotIn("test", self.app.game.journal.entries)
 
+    def test_title_patrol_and_start_share_the_scene_without_delaying_controls(self):
+        self.app.reset_to_title()
+        guard = self.app.title_guard
+        start = (guard.x, guard.y)
+        for _ in range(400):
+            self.app.update(.05, 0, 0)
+        self.assertNotEqual((guard.x, guard.y), start)
+        self.assertEqual(guard.y, self.app.backdrop.patrol[0][1])
+        self.key(p.SDLK_RETURN)
+        game = self.app.game
+        self.assertIs(game.room, self.app.backdrop)
+        self.assertIs(game.guard, guard)
+        self.assertEqual((game.reporter.x, game.reporter.y), (self.app.title_reporter.x, self.app.title_reporter.y))
+        self.app.update(.05, 0, 1)
+        self.assertGreater(game.reporter.y, self.app.title_reporter.y)
+        self.assertIsNotNone(self.app.title_transition)
+        for _ in range(20):
+            self.app.update(.05, 0, 0)
+        self.assertIsNone(self.app.title_transition)
+
     def test_capture_scene_can_be_paused_and_resumed(self):
         self.app.game.fail("발각")
         self.app.update(.02, 0, 0)

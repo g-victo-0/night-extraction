@@ -6,12 +6,15 @@ from pathlib import Path
 import pico2d as p
 
 from capture_scene import CaptureScene
+from effects import flashlight_beam
 from game import FORWARD_DESTINATIONS, Game
 from gallery import Gallery
+from guard import SightGuard
 from vault import Vault
 from player import Reporter
-from room import WIDTH, Archive
+from room import SCALE, WIDTH, Archive
 from restoration import Restoration
+from scene_camera import SceneCamera
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
 
@@ -20,6 +23,8 @@ ACCENT = (220, 184, 113)
 SHADE = (9, 17, 21)
 FOCUS = (47, 51, 43)
 BRIGHTNESS = ("어둡게", "기본", "밝게")
+TITLE_BUTTONS = tuple((76, 342 - i * 59, 295, 49) for i in range(4))
+TITLE_TRANSITION = .9
 CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
     ("E", "대상 앞에서 조사 · 숨기 · 문 열기"),
@@ -79,18 +84,22 @@ class Application:
         self.has_played = False
         self.selected = self.parent_selection = 0
         self.save_failed = False
-        self.backdrop = Archive()
-        self.title_reporter = Reporter((1060, 418))
-        self.title_reporter.direction = "left"
+        self.title_camera = SceneCamera()
+        self.title_transition = None
+        self.title_start_label = "게임 시작"
+        self.prepare_title()
         self.title_font = Text(84)
         self.heading = Text(40)
         self.label = Text(24)
         self.small = Text(16)
 
+    def title_choices(self):
+        label = "다시 하기" if self.has_played else "게임 시작"
+        return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+
     def choices(self):
         if self.screen == "title":
-            label = "다시 하기" if self.has_played else "게임 시작"
-            return (("new_game", label), ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
+            return self.title_choices()
         if self.screen == "game_over":
             return (("retry", "다시 시도"), ("title", "타이틀로"))
         if self.screen == "pause":
@@ -103,7 +112,7 @@ class Application:
     def buttons(self):
         # All rectangles use the canvas's bottom-left coordinate system.
         if self.screen == "title":
-            return [(76, 342 - i * 59, 295, 49) for i in range(4)]
+            return TITLE_BUTTONS
         if self.screen == "game_over":
             x = self.failure_menu_x()
             return [(x, 279 - i * 58, 275, 48) for i in range(2)]
@@ -116,12 +125,26 @@ class Application:
     def show(self, screen, selected=0):
         self.screen, self.selected = screen, selected
 
+    def prepare_title(self):
+        self.backdrop = Archive()
+        self.title_reporter = Reporter(self.backdrop.spawn)
+        self.title_guard = SightGuard(self.backdrop)
+        # Keep the title patrol north of the player's starting point, even after a long wait.
+        self.title_guard.route = self.backdrop.patrol[:2]
+        self.title_guard.patrol(.65)
+
+    def finish_title_transition(self):
+        self.title_transition = None
+        self.title_camera.close()
+
     def reset_to_title(self):
         self.close_cinematics()
         self.game = self.archive = self.restoration = self.gallery = self.vault = None
+        self.prepare_title()
         self.show("title")
 
     def close_cinematics(self):
+        self.finish_title_transition()
         if self.capture is not None:
             self.capture.close()
             self.capture = None
@@ -133,6 +156,8 @@ class Application:
             self.game.intro = None
 
     def pause(self):
+        if self.title_transition is not None:
+            self.finish_title_transition()
         self.paused_screen = self.screen
         self.show("pause")
 
@@ -187,7 +212,13 @@ class Application:
         elif action == "title":
             self.reset_to_title()
         elif action == "new_game":
-            self.archive = self.game = Game()
+            self.title_start_label = self.title_choices()[0][1]
+            self.archive = self.game = Game(room=self.backdrop)
+            self.title_guard.route = self.backdrop.patrol
+            self.title_guard.delay = 0
+            self.game.guard = self.title_guard
+            self.game.guards = [self.title_guard]
+            self.title_transition = 0.0
             self.has_played = True
             self.show("play")
         elif action == "resume":
@@ -311,6 +342,8 @@ class Application:
             self.game.toast_time = 0
 
     def update(self, dt, horizontal, vertical, quiet=False):
+        if self.screen == "title":
+            self.title_guard.patrol(dt)
         if self.screen == "play":
             self.game.reporter.quiet = quiet
             self.game.update(dt, horizontal, vertical)
@@ -319,6 +352,11 @@ class Application:
                 self.show("capture")
             elif self.game.stage_complete and self.game.transition_ready():
                 self.advance()
+            if self.title_transition is not None:
+                self.title_transition += dt
+                if (self.title_transition >= TITLE_TRANSITION or self.game is not self.archive
+                        or self.game.modal_open or self.game.caught or self.game.stage_complete):
+                    self.finish_title_transition()
         elif self.screen == "capture" and self.capture.update(dt):
             self.finish_capture()
         self.audio.update(dt, self)
@@ -334,12 +372,20 @@ class Application:
             return
         paused = self.screen == "pause" or (
             self.screen in ("controls", "settings") and self.parent_screen == "pause")
+        starting = (self.screen == "play" and self.title_transition is not None
+                    and self.game is self.archive and not self.game.modal_open
+                    and not self.game.stage_complete and not self.game.caught)
         if paused and self.paused_screen == "capture":
             self.capture.draw()
+        elif starting:
+            progress = self.title_transition / TITLE_TRANSITION
+            ease = progress * progress * (3 - 2 * progress)
+            beam = flashlight_beam if self.game.flashlight_on and not self.game.reporter.hidden else None
+            self.draw_title_world(self.game.reporter, 1 - ease, flashlight=beam)
         elif paused or self.screen == "play":
             self.game.draw()
         elif self.screen == "title":
-            self.backdrop.draw(self.title_reporter)
+            self.draw_title_world(self.title_reporter, 1)
         else:
             self.backdrop.draw_overview(0, 0, 1280)
 
@@ -348,14 +394,18 @@ class Application:
         elif self.settings.brightness == 2:
             panel(0, 0, 1280, 720, (220, 226, 225), 26)
         if self.screen == "play":
+            if starting:
+                self.draw_title(opacity=max(0, 1 - progress / .7), offset=round(-72 * ease),
+                                start_label=self.title_start_label, selected=0)
+                return
             if self.game.rehearsal and not (self.game.modal_open or self.game.stage_complete):
                 frame(22, 615, 154, 28)
                 self.small.draw(99, 630, "F1   리허설", ACCENT, "center")
             return
         if self.screen == "title":
-            self.draw_title()
-        else:
-            self.draw_overlay()
+            self.draw_title(selected=self.selected)
+            return
+        self.draw_overlay()
         self.draw_buttons()
 
     def failure_menu_x(self):
@@ -380,16 +430,33 @@ class Application:
         panel(x, 367, 260, 1, (66, 68, 62))
         self.small.draw(x, 155, "방향키 선택   Enter 확인", MUTED)
 
-    def draw_title(self):
+    def draw_title_world(self, reporter, framing, *, flashlight=None):
+        def world():
+            self.backdrop.draw(reporter, self.title_guard, flashlight=flashlight)
+
+        self.title_camera.draw(world, 1 + .14 * framing,
+                               640 - 62 * framing, 360 + 20 * framing)
+
+    def draw_title(self, opacity=1, offset=0, *, start_label=None, selected=0):
         shade = (11, 18, 21)
-        panel(0, 0, 1280, 720, shade, 45)
-        panel(0, 0, 487, 720, shade)
+        alpha = round(255 * opacity)
+        if alpha <= 0:
+            return
+        panel(0, 0, 1280, 720, shade, 45 * opacity)
+        panel(offset, 0, 487, 720, shade, alpha)
         for i in range(28):
-            alpha = 255 * (1 - i / 28) ** 1.45
-            panel(487 + i * 6, 0, 6, 720, shade, alpha)
-        self.title_font.draw(76, 526, "야간 반출", LIGHT)
-        panel(80, 461, 280, 1, (78, 84, 74))
-        self.small.draw(80, 69, "방향키 선택   Enter 확인", MUTED)
+            panel(offset + 487 + i * 6, 0, 6, 720, shade, alpha * (1 - i / 28) ** 1.45)
+        self.title_font.draw(76 + offset, 526, "야간 반출", LIGHT, alpha=alpha)
+        panel(80 + offset, 461, 280, 1, (78, 84, 74), alpha)
+        self.small.draw(80 + offset, 69, "방향키 선택   Enter 확인", MUTED, alpha=alpha)
+        for index, ((_, label), (x, y, _, height)) in enumerate(zip(self.title_choices(), TITLE_BUTTONS)):
+            if index == 0 and start_label is not None:
+                label = start_label
+            focused = index == selected
+            if focused:
+                panel(x + offset, y + 8, 3, height - 16, ACCENT, alpha)
+            self.label.draw(x + offset + 20, y + height / 2, label,
+                            LIGHT if focused else MUTED, alpha=alpha)
 
     def draw_overlay(self):
         panel(0, 0, 1280, 720, SHADE, 182)
@@ -422,10 +489,9 @@ class Application:
     def draw_buttons(self):
         for index, ((action, label), (x, y, width, height)) in enumerate(zip(self.choices(), self.buttons())):
             focused = index == self.selected
-            if self.screen in ("title", "game_over"):
+            if self.screen == "game_over":
                 if focused:
-                    if self.screen == "game_over":
-                        panel(x, y, width, height, (33, 41, 41))
+                    panel(x, y, width, height, (33, 41, 41))
                     panel(x, y + 8, 3, height - 16, ACCENT)
                 self.label.draw(x + 20, y + height / 2, label, LIGHT if focused else MUTED)
                 continue

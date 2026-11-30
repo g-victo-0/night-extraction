@@ -33,6 +33,7 @@ def main():
             pico2d.update_canvas()
     finally:
         if app is not None:
+            app.close_cinematics()
             app.audio.close()
         close_effects()
         pico2d.close_canvas()
