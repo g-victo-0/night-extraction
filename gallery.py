@@ -101,6 +101,8 @@ class Gallery(CampaignRoom):
                 self.read("야간 반출 장부", "판독기 안쪽에서 별 표식을 확인했다. 동쪽의 별 표식 서랍을 조사하자.")
             else:
                 self.open_special("seal-dial", "")
+                if self.rehearsal:
+                    self.dial.prepare_rehearsal()
         elif name == "star-drawer":
             if self.permit:
                 self.record("gallery-extra", "별 표식 봉투의 사본",
@@ -164,8 +166,13 @@ class Gallery(CampaignRoom):
             self.dial.update(dt)
             if self.dial.opening == self.dial.OPEN_DURATION:
                 self.special = None
-                self.read("판독기 안쪽의 기록", "원판이 맞물리며 작은 뚜껑이 열렸다.",
-                          "안쪽 기록에 찍힌 표식은 별. 동쪽의 별 표식 서랍을 조사하자.")
+                if self.rehearsal:
+                    self.permit = True
+                    self.record("gallery-pass", "북문 승인서", ("리허설에서 확보한 승인서다.",))
+                    self.read("북문 승인서", "인장 확인 완료. 북문 앞에서 E를 누르면 다음 구역으로 이동한다.")
+                else:
+                    self.read("판독기 안쪽의 기록", "원판이 맞물리며 작은 뚜껑이 열렸다.",
+                              "안쪽 기록에 찍힌 표식은 별. 동쪽의 별 표식 서랍을 조사하자.")
         super().update(dt, horizontal, vertical)
 
     def finish_ending(self):
@@ -181,7 +188,7 @@ class Gallery(CampaignRoom):
             if key == p.SDLK_e:
                 if self.dial.submit():
                     self.reveal_drawer()
-            else:
+            elif not self.rehearsal:
                 self.dial.key(key)
 
     def reveal_drawer(self):
@@ -193,6 +200,8 @@ class Gallery(CampaignRoom):
 
     def handle_pointer(self, event):
         if self.handle_bag_click(event):
+            return
+        if self.special == "seal-dial" and self.rehearsal:
             return
         if self.special == "seal-dial" and not self.solved and self.dial.pointer(event, self.dial_x()):
             self.reveal_drawer()

@@ -220,7 +220,13 @@ class Restoration(Game):
             self.record("badge-transfer", "보존대 인계 기록", FRAGMENT_CLUES)
             self.read("보존대 인계 기록", *FRAGMENT_CLUES, "회수 후 중앙 작업대에서 조립할 것.")
         elif item.name == "workbench":
-            if self.badge:
+            if self.rehearsal:
+                self.fragments.update((0, 1))
+                self.assembly_open = True
+                self.reporter.stop()
+                for index in (0, 1):
+                    self.fit_piece(index)
+            elif self.badge:
                 self.read("중앙 작업대", "출입증 조립을 마쳤다. 북문 리더에 제시하자.")
             elif len(self.fragments) < 2:
                 clues = [clue for i, clue in enumerate(FRAGMENT_CLUES) if i not in self.fragments]
@@ -229,7 +235,13 @@ class Restoration(Game):
                 self.reporter.stop()
                 self.assembly_open = True
         elif item.name == "switch":
-            if not self.switch_known:
+            if self.rehearsal and self.room.power:
+                self.reporter.stop()
+                self.circuit_open = True
+                self.circuit.path[:] = self.circuit.REHEARSAL_PATH
+                self.circuit.cursor = None
+                self.circuit.status = "회로 연결 완료 · E 확인"
+            elif not self.switch_known and self.room.power:
                 self.read("정비 수납장", "정비 표시가 붙은 잠긴 수납장이다.", "입구에 정비 기록이 있을 것 같다.")
             elif not self.room.power:
                 self.notify("복원실 함정 전원은 차단된 상태다.")
@@ -282,6 +294,10 @@ class Restoration(Game):
             if key == p.SDLK_ESCAPE:
                 self.circuit_open = False
                 self.circuit.cursor = None
+            elif self.rehearsal and self.circuit.solved:
+                if key == p.SDLK_e:
+                    self.finish_circuit()
+                    self.circuit_open = False
             else:
                 self.circuit.key(key)
                 self.finish_circuit()
@@ -293,9 +309,13 @@ class Restoration(Game):
         return super().handle_key(key)
 
     def handle_pointer(self, event):
+        if self.shutdown_time is not None:
+            return
         if self.handle_bag_click(event):
             return
         if self.circuit_open:
+            if self.rehearsal and self.circuit.solved:
+                return
             self.circuit.pointer(event)
             self.finish_circuit()
             return

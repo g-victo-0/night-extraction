@@ -67,6 +67,12 @@ class SealDial:
     def ready(self):
         return self.found == {0, 1} and tuple(MARKS[-n % len(MARKS)] for n in self.offsets) == self.TARGET
 
+    def prepare_rehearsal(self):
+        self.found.update((0, 1))
+        self.offsets[:] = [-MARKS.index(mark) % len(MARKS) for mark in self.TARGET]
+        self.display_offsets[:] = self.offsets
+        self.message = "인장 배치 완료 · E 확인"
+
     def turn(self, amount):
         self.offsets[self.selected] += amount
         if self.selected == 0:

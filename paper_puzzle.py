@@ -160,6 +160,7 @@ class PaperPuzzle:
         if self.drag_point and self.held is not None:
             px, py = self.drag_point
             self.draw_piece(ui, self.held, (px - self.WIDTH / 2, py - self.HEIGHT / 2, self.WIDTH, self.HEIGHT))
-        status = "조각의 선이 끊긴 곳을 다시 확인하자." if all(piece is not None for piece in self.slots) else hint
+        status = ("전표 복원 완료 · E 확인" if self.solved else
+                  "조각의 선이 끊긴 곳을 다시 확인하자." if all(piece is not None for piece in self.slots) else hint)
         ui.small.draw(x + 24, 217, status, LIGHT)
         ui.small.draw(x + 24, 184, "끌어서 놓기  /  1~4 선택 · 방향키 이동 · Space 놓기", MUTED)

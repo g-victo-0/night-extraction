@@ -32,6 +32,55 @@ class CampaignToolsTests(unittest.TestCase):
     def key(self, key):
         self.app.handle_event(SimpleNamespace(type=p.SDL_KEYDOWN, key=key))
 
+    def test_rehearsal_puzzles_show_the_solution_before_confirmation(self):
+        archive = self.app.game = Game()
+        self.key(p.SDLK_F1)
+        self.inspect(archive, "southeast-books")
+        self.assertTrue(archive.archive_paper.solved and archive.puzzle_open)
+        self.assertFalse(archive.progress.north_code_found)
+        self.key(p.SDLK_e)
+        self.assertTrue(archive.progress.north_code_found)
+
+        workshop = self.app.game = Restoration(archive)
+        workshop.rehearsal = True
+        self.inspect(workshop, "switch")
+        self.assertTrue(workshop.room.power and workshop.circuit_open)
+        route = workshop.circuit.path
+        self.assertEqual(set(route), workshop.circuit.CELLS)
+        self.assertEqual(len(route), len(set(route)))
+        for start, end in zip(route, route[1:]):
+            self.assertEqual(abs(start % 5 - end % 5) + abs(start // 5 - end // 5), 1)
+        workshop.update(1, 0, 0)
+        self.assertTrue(workshop.circuit_open)
+        self.key(p.SDLK_e)
+        self.assertFalse(workshop.room.power or workshop.circuit_open)
+        self.assertIsNotNone(workshop.shutdown_time)
+        self.key(p.SDLK_SPACE)
+        self.assertIsNone(workshop.shutdown_time)
+        self.assertEqual(workshop.room.shutdown_progress, 1)
+        self.inspect(workshop, "workbench")
+        self.assertTrue(workshop.badge and workshop.assembly_open)
+        self.key(p.SDLK_e)
+        self.assertFalse(workshop.assembly_open)
+
+        gallery = self.app.game = Gallery(workshop)
+        gallery.rehearsal = True
+        self.inspect(gallery, "shipment-ledger")
+        self.assertTrue(gallery.dial.ready)
+        self.assertFalse(gallery.permit)
+        self.key(p.SDLK_e)
+        gallery.update(1, 0, 0)
+        self.assertTrue(gallery.permit)
+
+        vault = self.app.game = Vault(gallery)
+        vault.rehearsal = True
+        self.inspect(vault, "north-door")
+        self.assertEqual(vault.entered, vault.code)
+        self.assertFalse(vault.safe_open)
+        self.key(p.SDLK_e)
+        self.assertTrue(vault.safe_open)
+        self.assertFalse(vault.campaign.documents)
+
     def test_one_press_transitions_each_forward_door_without_a_confirmation(self):
         archive = self.app.game = self.app.archive = Game()
         self.app.gallery = None

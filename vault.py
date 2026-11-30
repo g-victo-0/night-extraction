@@ -101,7 +101,7 @@ class Vault(CampaignRoom):
     def interaction_text(self, item):
         if item.name == "north-door" and self.campaign.documents:
             return "기밀 금고", "금고 확인"
-        if item.name == "north-door" and (self.rehearsal or self.safe_open):
+        if item.name == "north-door" and self.safe_open:
             return "열린 금고" if self.safe_open else "기밀 금고", "기밀문서 회수"
         return LABELS[item.name]
 
@@ -152,12 +152,14 @@ class Vault(CampaignRoom):
         elif name == "north-door":
             if self.campaign.documents:
                 self.read("기밀 금고", "기밀문서는 이미 확보했다.")
-            elif self.rehearsal or self.safe_open:
-                self.safe_open = True
+            elif self.safe_open:
                 if self.room.north_door.open_amount >= 1:
                     self.take_documents()
                 else:
                     self.collect_when_open = True
+            elif self.rehearsal:
+                self.entered[:] = self.code
+                self.open_special("vault", "표식 배치 완료 · E 확인")
             elif not self.known:
                 self.read("기밀 금고", "세 자리의 봉인 표식이 필요하다.", "정비함의 단서를 확인하자.")
             else:
@@ -174,6 +176,8 @@ class Vault(CampaignRoom):
             elif key == p.SDLK_e and self.known:
                 self.special = None
             self.scan_seal()
+            return
+        if self.rehearsal and key != p.SDLK_e:
             return
         if key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
             self.position = (self.position + (-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)) % 3

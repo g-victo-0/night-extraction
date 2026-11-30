@@ -10,6 +10,7 @@ class PowerTrace:
     START, END = 0, 24
     CELLS = frozenset(range(25)) - {7, 12, 15, 20}
     CELL = 58
+    REHEARSAL_PATH = (0, 5, 10, 11, 6, 1, 2, 3, 4, 9, 8, 13, 14, 19, 18, 17, 16, 21, 22, 23, 24)
     LEFT, TOP = 495, 501
     COMPLETION_HOLD = .68
     DIRECTIONS = {p.SDLK_w: (0, -1), p.SDLK_UP: (0, -1), p.SDLK_s: (0, 1), p.SDLK_DOWN: (0, 1),

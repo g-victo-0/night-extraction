@@ -193,7 +193,11 @@ class Game:
             self.archive_paper.found.add(0)
             self.puzzle_open = True
             self.reporter.stop()
-            if self.flashlight_on:
+            if self.rehearsal:
+                self.archive_paper.found.update(range(len(self.archive_paper.pieces)))
+                self.archive_paper.slots[:] = range(len(self.archive_paper.pieces))
+                self.archive_paper.cancel_pick()
+            elif self.flashlight_on:
                 self.reveal_transfer_piece()
         else:
             self.room.searched_shelves.add(item.name)
@@ -226,6 +230,9 @@ class Game:
         if key == pico2d.SDLK_ESCAPE:
             self.puzzle_open = False
             self.archive_paper.cancel_pick()
+        elif self.rehearsal and self.archive_paper.solved:
+            if key == pico2d.SDLK_e:
+                self.finish_archive_paper()
         elif key == pico2d.SDLK_r:
             self.toggle_flashlight()
         else:
@@ -442,6 +449,8 @@ class Game:
         if self.handle_bag_click(event):
             return
         if self.puzzle_open:
+            if self.rehearsal and self.archive_paper.solved:
+                return
             self.archive_paper.pointer(event, self.reporter.x)
             self.finish_archive_paper()
 
