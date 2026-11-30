@@ -5,6 +5,10 @@ import pico2d as p
 
 from game import Game
 from gallery import Gallery
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import photo
 from photo import FILM, FLASH_RADIUS, Album, Photo
 from restoration import Restoration
 from vault import Vault
@@ -150,6 +154,27 @@ class PhotoTests(unittest.TestCase):
         game.handle_key(p.SDLK_f)
         self.assertNotEqual(guard.state, "search")
         self.assertNotIn("플래시", game.toast)
+
+
+    def test_photo_files_live_in_one_folder_per_run_and_old_runs_are_pruned(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(photo.configure, None)
+        root = Path(folder.name)
+        photo.configure(root)
+        album = Album()
+        first, second = album.next_file(), album.next_file()
+        self.assertEqual(Path(first).parent, root / album.run_id)
+        self.assertNotEqual(first, second)
+        for run in ("old-run", "kept-run"):
+            (root / run).mkdir()
+            (root / run / "photo-01.png").write_bytes(b"png")
+        photo.prune([str(root / "kept-run" / "photo-01.png")])
+        self.assertEqual(sorted(path.name for path in root.iterdir()), ["kept-run"])
+
+    def test_missing_photo_file_draws_as_no_image(self):
+        self.assertIsNone(Photo("서고", "a", file="Z:/missing/photo.png").picture())
+        self.assertIsNone(Album().next_file())
 
 
 if __name__ == "__main__":

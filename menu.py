@@ -20,6 +20,7 @@ from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
 from save_game import SaveSlot, restore, snapshot
 from scrapbook import Scrapbook
+import photo
 from newspaper import KIND_HINTS, KIND_LABELS, KINDS
 
 
@@ -242,6 +243,8 @@ class Application:
             self.continue_game()
         elif action == "new_game":
             self.save_slot.clear()
+            # The old run's photos are no longer needed unless the scrapbook shows them.
+            photo.prune(self.scrapbook.files())
             self.can_continue = False
             self.title_start_label = self.title_choices()[0][1]
             self.archive = self.game = Game(room=self.backdrop)

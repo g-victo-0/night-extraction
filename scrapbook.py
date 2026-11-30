@@ -30,6 +30,10 @@ class Scrapbook:
     def __len__(self):
         return len(self.pages)
 
+    def files(self):
+        """Image files the scrapbook still shows, so photo cleanup keeps them."""
+        return [page[key] for page in self.pages.values() for key in ("photo", "page") if page.get(key)]
+
     def record(self, page, stats, evidence):
         """Keep the latest edition of this kind. Return True when the kind is new."""
         new = page.kind not in self.pages

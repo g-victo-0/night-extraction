@@ -376,7 +376,7 @@ class Interface:
             # Tape the evidence photo under the note, as in a reporter's notebook.
             text_bottom = 460 - offset
             scale = max(.62, min(1, (text_bottom - 150) / 190))
-            self.polaroid(photo.image, photo.caption, x + 392, text_bottom - 14 - 86 * scale, -4,
+            self.polaroid(photo.picture(), photo.caption, x + 392, text_bottom - 14 - 86 * scale, -4,
                           evidence=True, width=210 * scale, height=172 * scale, tape=True)
         heading_rule(x + 26, 119, 554)
         self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)

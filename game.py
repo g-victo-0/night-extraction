@@ -613,7 +613,7 @@ class Game:
         lift = min(1, (2.2 - self.photo_preview) / .25)
         alpha = 255 * min(1, self.photo_preview / .4)
         # Tilted about ten degrees, like a print tossed onto the desk.
-        self.ui.polaroid(photo.image, photo.caption, 1146, 196 + 14 * lift, 10, alpha,
+        self.ui.polaroid(photo.picture(), photo.caption, 1146, 196 + 14 * lift, 10, alpha,
                          evidence=bool(photo.evidence))
 
     def draw_caught(self):
@@ -638,7 +638,8 @@ class Game:
         self.room.draw(self.reporter, *self.guards, flashlight=beam, floor_overlay=self.draw_floor)
         if self.photo_pending is not None:
             # Copy the frame before any HUD is drawn over it.
-            self.photo_pending.image = capture(screen_rect(self.reporter))
+            photo = self.photo_pending
+            photo.image, photo.file = capture(screen_rect(self.reporter), self.album.next_file())
             self.photo_pending = None
         if self.photo_flash:
             panel(0, 0, 1280, 720, (255, 252, 240), 230 * self.photo_flash / .35)

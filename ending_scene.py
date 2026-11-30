@@ -158,8 +158,9 @@ class EndingScene:
         for index, photo in enumerate(photos):
             x = 286 + index * (width + gap)
             panel(x - 3, 180, width + 6, height + 6, INK)
-            if photo.image is not None:
-                photo.image.draw(x + width / 2, 183 + height / 2, width, height)
+            image = photo.picture()
+            if image is not None:
+                image.draw(x + width / 2, 183 + height / 2, width, height)
             else:
                 panel(x, 183, width, height, (58, 60, 58))
                 ui.small.draw(x + width / 2, 183 + height / 2, "사진 원본 없음", PAPER, "center")

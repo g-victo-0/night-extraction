@@ -1,7 +1,10 @@
 """The reporter's camera: judge what a shot shows and keep the photos for the first edition."""
 from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 import ctypes
 import math
+import shutil
 
 import pico2d
 
@@ -30,6 +33,13 @@ FRAME_WIDTH, FRAME_HEIGHT = 300, 210
 FRAME_AHEAD = 125
 FILM = 8
 FLASH_RADIUS = 360
+# Folder for photo files, one subfolder per run. None keeps photos in memory only (tests, tools).
+PHOTO_ROOT = None
+
+
+def configure(root):
+    global PHOTO_ROOT
+    PHOTO_ROOT = Path(root) if root is not None else None
 
 
 @dataclass
@@ -38,6 +48,16 @@ class Photo:
     caption: str
     evidence: str | None = None
     image: object = None
+    file: str | None = None
+
+    def picture(self):
+        """The captured image, loaded from its file after a restart."""
+        if self.image is None and self.file and Path(self.file).exists():
+            try:
+                self.image = pico2d.load_image(self.file)
+            except (OSError, RuntimeError):
+                self.file = None
+        return self.image
 
 
 class Album:
@@ -47,6 +67,18 @@ class Album:
         self.photos = []
         self.film = FILM
         self.tipped = set()
+        self.run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+        self.shots = 0
+
+    @property
+    def folder(self):
+        return PHOTO_ROOT / self.run_id if PHOTO_ROOT is not None else None
+
+    def next_file(self):
+        if self.folder is None:
+            return None
+        self.shots += 1
+        return str(self.folder / f"photo-{self.shots:02d}.png")
 
     def add(self, photo):
         if photo.evidence:
@@ -136,8 +168,8 @@ def screen_rect(reporter):
     return left, bottom, width, height
 
 
-def capture(rect):
-    """Copy a canvas area (bottom-left coordinates) into a new image."""
+def read_pixels(rect):
+    """Pixels of an area of the current render target (bottom-left coordinates)."""
     renderer = pico2d.clear_canvas.__globals__["renderer"]
     x, y, w, h = (round(value) for value in rect)
     pitch = w * 4
@@ -145,9 +177,48 @@ def capture(rect):
     area = pico2d.SDL_Rect(x, 720 - y - h, w, h)
     if pico2d.SDL_RenderReadPixels(renderer, area, pico2d.SDL_PIXELFORMAT_ABGR8888, pixels, pitch) != 0:
         return None
+    return pixels, w, h, pitch
+
+
+def save_png(pixels, w, h, pitch, path):
+    """Write raw ABGR pixels to a PNG file. Return True on success."""
+    try:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    surface = pico2d.SDL_CreateRGBSurfaceWithFormatFrom(pixels, w, h, 32, pitch, pico2d.SDL_PIXELFORMAT_ABGR8888)
+    if not surface:
+        return False
+    try:
+        return pico2d.IMG_SavePNG(surface, str(path).encode("utf-8")) == 0
+    finally:
+        pico2d.SDL_FreeSurface(surface)
+
+
+def prune(keep):
+    """Delete run folders that hold none of the kept files."""
+    if PHOTO_ROOT is None or not PHOTO_ROOT.exists():
+        return
+    kept = {Path(file).parent.resolve() for file in keep if file}
+    for folder in PHOTO_ROOT.iterdir():
+        if folder.is_dir() and folder.resolve() not in kept:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def capture(rect, path=None):
+    """Copy a canvas area into a new image, and into a PNG file when a path is given.
+
+    Returns (image, saved file or None).
+    """
+    renderer = pico2d.clear_canvas.__globals__["renderer"]
+    area = read_pixels(rect)
+    if area is None:
+        return None, None
+    pixels, w, h, pitch = area
+    saved = path if path and save_png(pixels, w, h, pitch, path) else None
     texture = pico2d.SDL_CreateTexture(renderer, pico2d.SDL_PIXELFORMAT_ABGR8888,
                                        pico2d.SDL_TEXTUREACCESS_STATIC, w, h)
     if not texture:
-        return None
+        return None, saved
     pico2d.SDL_UpdateTexture(texture, None, pixels, pitch)
-    return pico2d.Image(texture)
+    return pico2d.Image(texture), saved

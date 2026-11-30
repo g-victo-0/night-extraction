@@ -5,11 +5,13 @@ import pico2d
 from menu import Application
 from save_game import SaveSlot, default_path
 from scrapbook import Scrapbook, default_path as scrapbook_path
+import photo
 from soundscape import close_effects
 
 
 def main():
     pico2d.open_canvas(1280, 720, sync=True)
+    photo.configure(scrapbook_path().parent / "photos")
     app = None
     try:
         app = Application(save_slot=SaveSlot(default_path()), scrapbook=Scrapbook(scrapbook_path()))

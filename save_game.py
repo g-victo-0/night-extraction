@@ -82,7 +82,9 @@ def snapshot(app, entry):
         "progress": asdict(game.progress),
         "journal": [[key, title, list(lines)] for key, (title, lines) in game.journal.entries.items()],
         # Pixels stay in memory; a continued run keeps each photo's caption and evidence.
-        "photos": [[photo.room, photo.caption, photo.evidence] for photo in game.album.photos],
+        "photos": [[photo.room, photo.caption, photo.evidence, photo.file] for photo in game.album.photos],
+        "run_id": game.album.run_id,
+        "shots": game.album.shots,
         "film": game.album.film,
         "tipped": sorted(game.album.tipped),
         "rehearsal": game.rehearsal,
@@ -193,7 +195,10 @@ def restore(app, data):
 
     # Restore the notebook last so room constructors cannot add entries out of order.
     archive.journal.entries = {key: (title, tuple(lines)) for key, title, lines in data["journal"]}
-    archive.album.photos[:] = [Photo(room, caption, evidence) for room, caption, evidence in data.get("photos", [])]
+    archive.album.photos[:] = [Photo(room, caption, evidence, file=rest[0] if rest else None)
+                               for room, caption, evidence, *rest in data.get("photos", [])]
+    archive.album.run_id = data.get("run_id", archive.album.run_id)
+    archive.album.shots = int(data.get("shots", len(archive.album.photos)))
     archive.album.film = int(data.get("film", archive.album.film))
     archive.album.tipped = set(data.get("tipped", []))
 
