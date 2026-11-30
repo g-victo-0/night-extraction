@@ -179,6 +179,8 @@ class Gallery(CampaignRoom):
         super().update(dt, horizontal, vertical)
 
     def finish_ending(self):
+        # Make sure the front page exists for the scrapbook and the S key, even when skipped.
+        self.ending_scene.ensure_page()
         self.ending_scene.close()
         self.ending_scene = None
         self.complete_time = 0.9
@@ -267,4 +269,7 @@ class Gallery(CampaignRoom):
         result = getattr(self, "scrapbook_result", None)
         if result:
             self.ui.small.draw(640, 252, result, (231, 196, 128), "center")
-        self.ui.small.draw(640, 227, "Esc  타이틀로", MUTED, "center")
+        self.ui.small.draw(640, 227, "S  1면 저장   ·   Esc  타이틀로", MUTED, "center")
+        message = getattr(self, "export_message", "")
+        if message:
+            self.ui.small.draw(640, 160, message, LIGHT, "center")

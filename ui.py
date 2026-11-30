@@ -333,6 +333,8 @@ class Interface:
                              rad - side * .6, (226, 214, 170), alpha * .72)
 
     def rotated_text(self, text, color, x, y, rad, alpha=255):
+        if not text:
+            return
         image = self.small.image(text, color)
         image.opacify(alpha / 255)
         image.composite_draw(rad, "", x, y, image.w, image.h)

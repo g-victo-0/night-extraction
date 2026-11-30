@@ -1,8 +1,12 @@
 """The east gate escape and the reporter's first edition."""
 
+import math
 from math import ceil
 
+import pico2d
+
 from effects import alarm_lighting
+from photo import read_pixels, save_png
 from escape_gate import draw_east_gate
 from room import SCALE, WIDTH
 from scene_camera import SceneCamera
@@ -19,10 +23,13 @@ def ramp(time, start, end):
 
 
 class EndingScene:
-    DURATION = 6.8
+    DURATION = 7.4
     GATE_READY = 1.27
     WORLD_CUT = 3.24
     CAMERA_LOOKAHEAD = 206
+    SPIN = .85
+    # The paper and its shadow, in bottom-left canvas coordinates.
+    PAGE_RECT = (246, 137, 792, 454)
 
     def __init__(self, game, gate):
         self.game = game
@@ -32,6 +39,8 @@ class EndingScene:
         self.start = self.reporter.x, self.reporter.y
         self.time = 0.0
         self.headline = Text(38)
+        self.page = None
+        self.page_failed = False
         self.reporter.direction = "right"
         self.pursuers = [guard for guard in sorted(game.guards, key=lambda guard: guard.y)
                          if guard.active]
@@ -39,6 +48,8 @@ class EndingScene:
             guard.moving = False
 
     def update(self, dt):
+        if self.time < self.WORLD_CUT <= self.time + dt:
+            self.game.feedback.sound("press")
         self.time += dt
         align = ramp(self.time, 0.0, .46)
         approach_x = max(self.start[0], self.gate.x - 27)
@@ -66,6 +77,10 @@ class EndingScene:
             self.draw_escape()
         else:
             self.draw_edition()
+            self.game.ui.small.draw(36, 29, "S  1면을 사진 폴더에 저장", MUTED)
+            message = getattr(self.game, "export_message", "")
+            if message:
+                self.game.ui.small.draw(640, 29, message, LIGHT, "center")
         self.game.ui.small.draw(1244, 29, "Space  건너뛰기", MUTED, "right")
 
     def draw_escape(self):
@@ -105,11 +120,59 @@ class EndingScene:
         if self.game.campaign.alarm:
             alarm_lighting(self.game.room, self.game.alarm_time + self.time)
 
+    def ensure_page(self):
+        """Draw the front page once into its own texture and keep a PNG copy for the scrapbook."""
+        if self.page is not None or self.page_failed:
+            return self.page
+        renderer = pico2d.clear_canvas.__globals__.get("renderer")
+        target = renderer and pico2d.SDL_CreateTexture(renderer, pico2d.SDL_PIXELFORMAT_ABGR8888,
+                                                       pico2d.SDL_TEXTUREACCESS_TARGET, 1280, 720)
+        if not target:
+            self.page_failed = True
+            return None
+        previous = pico2d.SDL_GetRenderTarget(renderer)
+        if pico2d.SDL_SetRenderTarget(renderer, target) != 0:
+            pico2d.SDL_DestroyTexture(target)
+            self.page_failed = True
+            return None
+        try:
+            pico2d.SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0)
+            pico2d.SDL_RenderClear(renderer)
+            self.draw_page()
+            folder = self.game.album.folder
+            area = read_pixels(self.PAGE_RECT) if folder is not None else None
+            if area is not None and save_png(*area, folder / "front-page.png"):
+                self.game.front_page_file = str(folder / "front-page.png")
+        finally:
+            pico2d.SDL_SetRenderTarget(renderer, previous)
+        pico2d.SDL_SetTextureBlendMode(target, pico2d.SDL_BLENDMODE_BLEND)
+        self.page = pico2d.Image(target)
+        return self.page
+
     def draw_edition(self):
+        panel(0, 0, 1280, 720, NIGHT)
+        page = self.ensure_page()
+        if page is None:
+            self.draw_page()
+            return
+        # The page spins in from the press and lands with a small bounce.
+        time = self.time - self.WORLD_CUT
+        progress = min(1.0, time / self.SPIN)
+        settle = 1 - (1 - progress) ** 3
+        angle = (1 - settle) * math.tau * 2.25
+        scale = .06 + .94 * settle
+        bounce = 0.0
+        if time > self.SPIN:
+            after = time - self.SPIN
+            bounce = 8 * math.exp(-after * 12) * math.sin(after * 55)
+        page.composite_draw(angle, "", 640, 360 + bounce, 1280 * scale, 720 * scale)
+        if time > self.SPIN:
+            panel(0, 0, 1280, 720, (255, 248, 230), 120 * max(0.0, 1 - (time - self.SPIN) / .18))
+
+    def draw_page(self):
         ui = self.game.ui
         page = self.game.edition()
         count = self.game.bonus_records()
-        panel(0, 0, 1280, 720, NIGHT)
         panel(258, 141, 780, 436, (4, 9, 12))
         panel(250, 151, 780, 436, PAPER)
         panel(286, 509, 708, 3, INK)
@@ -135,8 +198,6 @@ class EndingScene:
         ui.small.draw(286, 322, source, RUST)
         panel(286, 309, 708, 1, (160, 135, 101))
         self.draw_photos(photos)
-        fade = 1 - ramp(self.time, self.WORLD_CUT, self.WORLD_CUT + .48)
-        panel(0, 0, 1280, 720, NIGHT, 255 * fade)
 
     def headline_rows(self, text, width=708):
         if self.headline.measure(text)[0] <= width:
@@ -170,5 +231,6 @@ class EndingScene:
             ui.small.draw(x + width / 2, 163, ui.small.fit(photo.caption, width), INK, "center")
 
     def close(self):
+        self.page = None
         self.camera.close()
         self.reporter.stop()

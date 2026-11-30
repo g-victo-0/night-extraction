@@ -16,11 +16,12 @@ from passage_camera import PassageCamera
 from room import SCALE, WIDTH, Archive
 from restoration import Restoration
 from scene_camera import SceneCamera
-from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
+from ui import DARK, GOLD, LIGHT, MUTED, Interface, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
 from save_game import SaveSlot, restore, snapshot
-from scrapbook import Scrapbook
+from scrapbook import Scrapbook, export_page
 import photo
+from photo import Photo
 from newspaper import KIND_HINTS, KIND_LABELS, KINDS
 
 
@@ -84,6 +85,7 @@ class Application:
     def __init__(self, settings=None, save_slot=None, scrapbook=None):
         self.settings = settings if settings is not None else Settings()
         self.scrapbook = scrapbook if scrapbook is not None else Scrapbook()
+        self.clipping_photos = {}
         # Tests and tools pass no slot and keep the autosave in memory.
         self.save_slot = save_slot if save_slot is not None else SaveSlot()
         self.can_continue = self.save_slot.exists
@@ -294,6 +296,12 @@ class Application:
             if isinstance(self.game, Gallery) and self.game.ending_scene is not None:
                 if event.type == p.SDL_KEYDOWN and event.key == p.SDLK_SPACE:
                     self.game.finish_ending()
+                elif event.type == p.SDL_KEYDOWN and event.key == p.SDLK_s:
+                    self.export_front_page()
+                return True
+            if (event.type == p.SDL_KEYDOWN and event.key == p.SDLK_s
+                    and self.game.next_room == "ending"):
+                self.export_front_page()
                 return True
             if event.type in (
                     p.SDL_MOUSEMOTION, p.SDL_MOUSEBUTTONDOWN, p.SDL_MOUSEBUTTONUP):
@@ -352,11 +360,24 @@ class Application:
     def collect_edition(self):
         game = self.game
         page = game.edition()
-        new = self.scrapbook.record(page, game.run_stats, len(game.album.evidence))
+        photos = game.album.front_page()
+        folder = game.album.folder
+        new = self.scrapbook.record(page, game.run_stats, len(game.album.evidence),
+                                    photos[0].file if photos else None,
+                                    str(folder / "front-page.png") if folder is not None else None)
         label = KIND_LABELS[page.kind]
         total = f"{len(self.scrapbook)}/{len(KINDS)}"
         game.scrapbook_result = (f"스크랩북에 새 신문 · {label}  ({total})" if new
                                  else f"이미 모은 신문 · {label}  ({total})")
+
+    def export_front_page(self):
+        game = self.game
+        scene = getattr(game, "ending_scene", None)
+        if scene is not None:
+            scene.ensure_page()
+        saved = export_page(getattr(game, "front_page_file", None))
+        game.export_message = (f"사진 폴더에 저장했다 · 야간 반출\\{saved.name}" if saved
+                               else "1면 이미지를 저장하지 못했다")
 
     def autosave(self, entry):
         if self.archive is None:
@@ -557,6 +578,12 @@ class Application:
             page = self.scrapbook.pages.get(kind)
             self.draw_clipping(x, y, width, height, kind, page)
 
+    def interface(self):
+        # The scrapbook borrows the game's photo drawing; build it only when first needed.
+        if getattr(self, "_interface", None) is None:
+            self._interface = Interface()
+        return self._interface
+
     def draw_clipping(self, x, y, width, height, kind, page):
         top = y + height
         label = KIND_LABELS[kind]
@@ -587,6 +614,14 @@ class Application:
             for line in self.small.wrap(page["subhead"], width - 28)[:2]:
                 self.small.draw(x + 14, row_y - 4, line, RUST)
                 row_y -= 21
+        file = page.get("photo")
+        if file:
+            if file not in self.clipping_photos:
+                self.clipping_photos[file] = Photo("", "", file=file)
+            image = self.clipping_photos[file].picture()
+            if image is not None:
+                tilt = -6 if KINDS.index(kind) % 2 else 6
+                self.interface().polaroid(image, "", x + width / 2, y + 185, tilt, width=108, height=86)
         panel(x + 14, y + 126, width - 28, 1, (160, 135, 101))
         elapsed = page.get("elapsed", 0)
         details = (f"현장 {elapsed // 60:02}:{elapsed % 60:02}  ·  재시도 {page.get('retries', 0)}",

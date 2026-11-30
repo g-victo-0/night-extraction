@@ -1,7 +1,8 @@
 """Newspapers collected across runs. Each ending kind fills one page of the scrapbook."""
 import json
 import os
-from datetime import date
+import shutil
+from datetime import date, datetime
 from pathlib import Path
 
 from newspaper import KINDS
@@ -10,6 +11,24 @@ from newspaper import KINDS
 def default_path():
     folder = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config")
     return folder / "NightExtraction" / "scrapbook.json"
+
+
+def pictures_folder():
+    home = Path(os.environ.get("USERPROFILE") or Path.home())
+    return home / "Pictures" / "야간 반출"
+
+
+def export_page(source):
+    """Copy a saved front page into the user's Pictures folder. Return the new path or None."""
+    if not source or not Path(source).exists():
+        return None
+    target = pictures_folder() / f"새벽일보_{datetime.now():%Y%m%d_%H%M%S}.png"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    except OSError:
+        return None
+    return target
 
 
 class Scrapbook:
@@ -34,7 +53,7 @@ class Scrapbook:
         """Image files the scrapbook still shows, so photo cleanup keeps them."""
         return [page[key] for page in self.pages.values() for key in ("photo", "page") if page.get(key)]
 
-    def record(self, page, stats, evidence):
+    def record(self, page, stats, evidence, photo=None, front_page=None):
         """Keep the latest edition of this kind. Return True when the kind is new."""
         new = page.kind not in self.pages
         count = 1 if new else self.pages[page.kind].get("count", 0) + 1
@@ -47,6 +66,8 @@ class Scrapbook:
             "evidence": evidence,
             "date": date.today().isoformat(),
             "count": count,
+            "photo": photo,
+            "page": front_page,
         }
         self.save()
         return new
