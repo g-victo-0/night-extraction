@@ -28,6 +28,8 @@ LABELS = {
 class Gallery(CampaignRoom):
     north_destination = "vault"
     return_destination = "restoration-return"
+    # Sweeps the star drawer on the east side.
+    CAMERA = {"position": [1300, 795], "facing": -120}
 
     def __init__(self, previous):
         super().__init__(previous, Archive("gallery"), Campaign())

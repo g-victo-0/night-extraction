@@ -14,6 +14,7 @@ from room import Archive
 from ui import Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
+from security_camera import SecurityCamera
 
 
 BACKTRACK_DESTINATIONS = ("archive-return", "restoration-return", "gallery-return")
@@ -32,12 +33,17 @@ class RunStats:
 class Game:
     north_destination = "restoration"
     return_destination = None
+    # One wall camera per room; a layout's "camera" entry overrides this placement.
+    # Covers the northeast drawer, away from the route to the north door.
+    CAMERA = {"position": [1330, 785], "facing": -125}
 
     def __init__(self, seed=None, room=None):
         self.room = room if room is not None else Archive()
         self.reporter = Reporter(self.room.spawn)
         self.guard = SightGuard(self.room)
         self.guards = [self.guard]
+        camera = self.room.layout.get("camera", self.CAMERA)
+        self.camera = SecurityCamera(camera["position"], camera["facing"]) if camera else None
         self.run_stats = RunStats()
         self.progress = ArchiveProgress()
         self.case = LedgerCase(seed)
@@ -302,6 +308,8 @@ class Game:
         self.reporter.speed_multiplier = 1.0
         self.capturing_guard = None
         self.capture_reason = ""
+        if self.camera:
+            self.camera.reset()
         self.notify("서고 입구로 돌아왔다. 발견한 기록은 남아 있다.")
 
     def handle_key(self, key):
@@ -464,12 +472,32 @@ class Game:
         self.reporter.stop()
 
     def update_guards(self, dt):
+        # The camera also runs in rehearsal: guards still cannot catch the reporter there.
+        if self.camera and self.camera.update(dt, self.reporter, self.room):
+            self.camera_alarm()
         flashlight = self.flashlight_on and not self.modal_open
         for guard in self.guards:
             if guard.update(dt, self.reporter, self.room, flashlight=flashlight) and not self.rehearsal:
                 self.capturing_guard = guard
                 return True
         return False
+
+    def camera_alarm(self):
+        position = (self.reporter.x, self.reporter.y)
+        self.feedback.sound("alarm")
+        for guard in self.guards:
+            if guard.active:
+                guard.hear(position, lure=True)
+        self.record("camera", "감시 카메라",
+                    ("카메라 시야에 잠시라도 머물면 경보가 울리고 경비가 그 자리로 달려온다.",
+                     "시야가 반대쪽으로 돌아간 틈에 지나가자. 사물함 안에서는 들키지 않는다."))
+        self.notify("감시 카메라 경보 · 경비가 이쪽으로 온다")
+
+    def draw_floor(self):
+        self.floor_effect()
+        if self.camera:
+            self.camera.draw_vision(self.room)
+            self.camera.draw()
 
     def handle_pointer(self, event):
         if self.handle_bag_click(event):
@@ -540,7 +568,9 @@ class Game:
 
     def draw(self):
         beam = flashlight_beam if self.flashlight_on and not self.reporter.hidden else None
-        self.room.draw(self.reporter, *self.guards, flashlight=beam, floor_overlay=self.floor_effect)
+        self.room.draw(self.reporter, *self.guards, flashlight=beam, floor_overlay=self.draw_floor)
+        if self.camera and not (self.caught or self.stage_complete):
+            self.camera.draw_alarm()
         if not (self.modal_open or self.caught or self.stage_complete):
             self.feedback.draw_world(self)
         self.draw_noise()

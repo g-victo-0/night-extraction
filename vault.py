@@ -8,7 +8,6 @@ from alarm_scene import AlarmScene
 from campaign_clues import SYMBOLS
 from campaign_room import CampaignRoom
 from seal_inspection import SealInspection
-from security_camera import SecurityCamera
 from ui import DARK, LIGHT, MUTED, frame, heading_rule
 from vault_gate import VaultRoom
 
@@ -43,8 +42,6 @@ class Vault(CampaignRoom):
         self.entered = [0, 0, 0]
         self.position = 0
         self.intro = None
-        camera = self.room.layout.get("camera", self.CAMERA)
-        self.camera = SecurityCamera(camera["position"], camera["facing"])
         self.notify("금고와 떨어진 곳에 봉인 단서가 남아 있다. 금고 앞의 감시 카메라를 조심하자.")
 
     @property
@@ -84,8 +81,6 @@ class Vault(CampaignRoom):
     def draw(self):
         if self.intro is None:
             super().draw()
-            if not (self.stage_complete or self.caught):
-                self.camera.draw_alarm()
         else:
             self.intro.draw()
 
@@ -198,29 +193,6 @@ class Vault(CampaignRoom):
             self.special = None
             self.safe_open = True
             self.notify("봉인이 풀렸다 · E로 기밀문서 회수")
-
-    def update_guards(self, dt):
-        # The camera also runs in rehearsal: guards still cannot catch the reporter there.
-        if self.camera.update(dt, self.reporter, self.room):
-            self.camera_alarm()
-        return super().update_guards(dt)
-
-    def camera_alarm(self):
-        position = (self.reporter.x, self.reporter.y)
-        self.feedback.sound("alarm")
-        self.sound_at, self.noise_time = position, 3
-        for guard in self.guards:
-            if guard.active:
-                guard.hear(position, lure=True)
-        self.record("vault-camera", "금고 앞 감시 카메라",
-                    ("카메라 시야에 오래 머물면 경보가 울리고 경비가 그 자리로 달려온다.",
-                     "시야가 반대쪽으로 돌아간 틈에 지나가자."))
-        self.notify("감시 카메라 경보 · 경비가 이쪽으로 온다")
-
-    def floor_effect(self):
-        super().floor_effect()
-        self.camera.draw_vision(self.room)
-        self.camera.draw()
 
     def take_documents(self):
         self.reporter.stop()

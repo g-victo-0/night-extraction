@@ -79,6 +79,10 @@ class CampaignRoom(Game):
                     self.reserve.hear(flank, lure=True)
                     break
 
+    def camera_alarm(self):
+        super().camera_alarm()
+        self.sound_at, self.noise_time = (self.reporter.x, self.reporter.y), 3
+
     def use_item(self):
         if self.selected_slot == 0:
             return super().use_item()

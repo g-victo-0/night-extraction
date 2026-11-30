@@ -23,6 +23,9 @@ class SecurityCamera:
         self.alert = 0.0
         self.cooldown = 0.0
 
+    def reset(self):
+        self.watch = self.alert = self.cooldown = 0.0
+
     @property
     def angle(self):
         # Ease at both ends so the camera seems to pause before turning back.

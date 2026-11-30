@@ -110,6 +110,8 @@ class Restoration(Game):
     return_destination = "archive-return"
     SHUTDOWN_WAVE = .88
     SHUTDOWN_VIEW = 1.20
+    # Watches the conservation bench in the northeast, clear of the north door.
+    CAMERA = {"position": [1300, 795], "facing": -100}
 
     def __init__(self, previous):
         super().__init__(room=Workshop())
@@ -441,7 +443,7 @@ class Restoration(Game):
         y = 360 + (280 - switch_y * SCALE) * focus
         beam = flashlight_beam if self.flashlight_on else None
         self.shutdown_camera.draw(lambda: self.room.draw(self.reporter, *self.guards, flashlight=beam,
-                                                        floor_overlay=self.floor_effect),
+                                                        floor_overlay=self.draw_floor),
                                   1 + .10 * focus, x, y)
         self.ui.small.draw(1248, 28, "Space 건너뛰기", MUTED, "right")
 

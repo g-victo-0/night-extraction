@@ -1,3 +1,4 @@
+import math
 import unittest
 from unittest.mock import patch
 
@@ -55,7 +56,7 @@ class SecurityCameraTests(unittest.TestCase):
         self.spot()
         self.vault.update_guards(.02)
         self.assertGreater(self.camera.alert, 0)
-        self.assertIn("vault-camera", self.vault.journal.entries)
+        self.assertIn("camera", self.vault.journal.entries)
         self.assertTrue(any(guard.state == "search" for guard in self.vault.guards))
         self.assertEqual(self.vault.sound_at, (self.reporter.x, self.reporter.y))
 
@@ -86,6 +87,45 @@ class SecurityCameraTests(unittest.TestCase):
         self.camera.alert = 0
         self.camera.watch = SecurityCamera.SPOT_TIME
         self.assertFalse(self.camera.update(.02, self.reporter, self.vault.room))
+
+
+    def test_every_room_has_a_camera_that_alarms_away_from_the_entrance(self):
+        archive = Game()
+        workshop = Restoration(archive)
+        gallery = Gallery(workshop)
+        for game in (archive, workshop, gallery, self.vault):
+            camera = game.camera
+            self.assertIsNotNone(camera, type(game).__name__)
+            self.camera, self.vault, self.reporter = camera, game, game.reporter
+            self.place(*game.room.spawn)
+            self.assertFalse(self.visible_at_some_time(), type(game).__name__)
+            gate = game.room.north_door
+            if game is not self.vault:
+                self.place(gate.x, gate.y - 38)
+                self.assertFalse(self.visible_at_some_time(), f"{type(game).__name__} north door")
+            spot = self.spot_in_view(game)
+            self.assertIsNotNone(spot, type(game).__name__)
+            self.place(*spot)
+            camera.watch = SecurityCamera.SPOT_TIME - .01
+            game.update_guards(.02)
+            self.assertGreater(camera.alert, 0, type(game).__name__)
+            self.assertIn("camera", game.journal.entries)
+            self.assertTrue(any(guard.state == "search" for guard in game.guards), type(game).__name__)
+            game.retry()
+            self.assertEqual(camera.alert, 0)
+
+    def spot_in_view(self, game):
+        camera = game.camera
+        for distance in range(120, 300, 20):
+            for time in self.sweep_times():
+                camera.time = time
+                x = camera.x + distance * math.cos(camera.angle)
+                y = camera.y + distance * math.sin(camera.angle)
+                if not game.room.blocks(x, y):
+                    self.place(x, y)
+                    if camera.sees(self.reporter, game.room):
+                        return x, y
+        return None
 
 
 if __name__ == "__main__":
