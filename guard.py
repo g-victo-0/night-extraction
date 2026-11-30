@@ -5,7 +5,7 @@ from pathlib import Path
 import pico2d
 
 from direction import DIRECTIONS, facing_for
-from effects import light_fan
+from effects import flashlight_reaches_guard, light_fan
 from navigation import Navigator
 from player import Reporter
 from room import SCALE
@@ -26,6 +26,9 @@ class SightGuard:
     REPATH_INTERVAL = 0.18
     CHASE_STALL_LIMIT = 0.65
     LOCKER_CHECK_TIME = 1.0
+    LIGHT_NOTICE_TIME = .10
+    LIGHT_LOOK_TIME = .72
+    LIGHT_COOLDOWN = 1.55
 
     def __init__(self, room, route=None):
         assets = Path(__file__).parent / "assets/sprites"
@@ -46,6 +49,7 @@ class SightGuard:
         self.search_duration = self.SCAN_DURATION
         self.search_stall = self.route_stall = self.locker_stall = self.chase_stall = 0.0
         self.forced_sound = 0.0
+        self.light_exposure = self.light_look = self.light_cooldown = 0.0
         self.last_walkable = (self.x, self.y)
         self.patrol_resume = None
         self.path, self.path_goal = [], None
@@ -104,6 +108,7 @@ class SightGuard:
         self.search_time = self.search_stall = 0.0
         self.search_duration = duration
         self.path_goal = None
+        self.light_look = 0.0
 
     def resume_route(self):
         self.state = "return"
@@ -169,7 +174,7 @@ class SightGuard:
     def face_motion(self, dx, dy):
         self.direction = facing_for(dx, dy, self.direction, margin=6)
 
-    def update(self, dt, player, room):
+    def update(self, dt, player, room, *, flashlight=False):
         self.moving = False
         if not self.active:
             return False
@@ -186,7 +191,7 @@ class SightGuard:
             self.path_goal = None
         else:
             self.last_walkable = (self.x, self.y)
-        captured = self.update_behavior(dt, player, room)
+        captured = self.update_behavior(dt, player, room, flashlight=flashlight)
         if self.moving:
             self.still_time = 0.0
         else:
@@ -195,7 +200,22 @@ class SightGuard:
                 self.gait_origin = self.distance
         return captured
 
-    def update_behavior(self, dt, player, room):
+    def notice_flashlight(self, dt, player, room, flashlight):
+        self.light_look = max(0.0, self.light_look - dt)
+        self.light_cooldown = max(0.0, self.light_cooldown - dt)
+        if not (flashlight and self.state in ("patrol", "return")
+                and not self.known_locker and not self.forced_sound
+                and flashlight_reaches_guard(player, self, room)):
+            self.light_exposure = 0.0
+            return
+        previous = self.light_exposure
+        self.light_exposure += dt
+        if not self.light_cooldown and previous < self.LIGHT_NOTICE_TIME <= self.light_exposure:
+            self.direction = facing_for(player.x - self.x, player.y - self.y)
+            self.light_look = self.LIGHT_LOOK_TIME
+            self.light_cooldown = self.LIGHT_COOLDOWN
+
+    def update_behavior(self, dt, player, room, *, flashlight=False):
         if not self.active:
             return False
         if self.delay > 0:
@@ -204,6 +224,7 @@ class SightGuard:
         if (not player.hidden and math.dist((self.x, self.y), (player.x, player.y)) < 28
                 and room.line_clear((self.x, self.y), (player.x, player.y))):
             return True
+        self.notice_flashlight(dt, player, room, flashlight)
         visible = self.can_see(player, room)
         if visible:
             self.lost_time = 0.0
@@ -211,6 +232,7 @@ class SightGuard:
             if self.suspicion >= 1 and self.state != "chase":
                 self.remember_patrol()
                 self.state = "chase"
+                self.light_look = 0.0
                 self.chase_stall = 0
                 self.path_goal = None
             if self.state == "chase":
@@ -236,6 +258,8 @@ class SightGuard:
                     self.known_locker = False
                     self.begin_search(self.last_seen)
                 return False
+        if self.light_look > 0 and self.state in ("patrol", "return"):
+            return False
         if self.state == "chase":
             self.move_to(self.last_seen, self.CHASE_SPEED, dt)
             if visible and math.dist((self.x, self.y), (player.x, player.y)) < 31:

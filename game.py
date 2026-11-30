@@ -431,8 +431,9 @@ class Game:
         self.reporter.stop()
 
     def update_guards(self, dt):
+        flashlight = self.flashlight_on and not self.modal_open
         for guard in self.guards:
-            if guard.update(dt, self.reporter, self.room) and not self.rehearsal:
+            if guard.update(dt, self.reporter, self.room, flashlight=flashlight) and not self.rehearsal:
                 self.capturing_guard = guard
                 return True
         return False

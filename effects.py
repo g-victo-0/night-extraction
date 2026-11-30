@@ -8,6 +8,30 @@ from room import HEIGHT, SCALE, WIDTH
 from direction import DIRECTIONS
 
 
+FLASHLIGHT_RANGE = 355
+FLASHLIGHT_HALF_ANGLE = math.radians(32)
+FLASHLIGHT_EDGE = math.cos(FLASHLIGHT_HALF_ANGLE)
+
+
+def flashlight_reaches_guard(player, guard, room):
+    if player.hidden:
+        return False
+    origin = player.x, player.y
+    if math.dist(origin, (guard.x, guard.y)) > FLASHLIGHT_RANGE + 34:
+        return False
+    fx, fy = DIRECTIONS[player.direction]
+    feet = (guard.x, guard.y)
+    # The guard can notice light on nearby floor, provided it is on their side of the shelf.
+    for offset in (0, -34, 34):
+        point = guard.x - fy * offset, guard.y + fx * offset
+        dx, dy = point[0] - origin[0], point[1] - origin[1]
+        distance = math.hypot(dx, dy)
+        if (0 < distance <= FLASHLIGHT_RANGE and dx * fx + dy * fy >= distance * FLASHLIGHT_EDGE
+                and room.line_clear(origin, point) and (not offset or room.line_clear(point, feet))):
+            return True
+    return False
+
+
 def light_fan(origin, angle, half_angle, distance, room, color, alpha, *, rim_alpha=0, texture=None):
     renderer = pico2d.clear_canvas.__globals__["renderer"]
     angles = [angle - half_angle + 2 * half_angle * n / 32 for n in range(33)]
@@ -45,17 +69,17 @@ def flashlight_beam(player, room):
     dx, dy = DIRECTIONS[player.direction]
     origin = player.x, player.y
     angle = math.atan2(dy, dx)
-    half_angle = math.radians(32)
+    half_angle = FLASHLIGHT_HALF_ANGLE
     # Draw the lit tiles again through the cone so their original detail comes through.
     texture = room.image.texture
     previous_blend = pico2d.SDL_BlendMode()
     pico2d.SDL_GetTextureBlendMode(texture, byref(previous_blend))
     pico2d.SDL_SetTextureBlendMode(texture, pico2d.SDL_BLENDMODE_BLEND)
     try:
-        light_fan(origin, angle, half_angle, 355, room, (255, 249, 230), 244, texture=texture)
+        light_fan(origin, angle, half_angle, FLASHLIGHT_RANGE, room, (255, 249, 230), 244, texture=texture)
     finally:
         pico2d.SDL_SetTextureBlendMode(texture, previous_blend.value)
-    light_fan(origin, angle, half_angle, 355, room, (252, 237, 204), 34)
+    light_fan(origin, angle, half_angle, FLASHLIGHT_RANGE, room, (252, 237, 204), 34)
 
 
 def diffuse_glow(x, y, radius, color, opacity):

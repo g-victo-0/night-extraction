@@ -49,6 +49,34 @@ class GuardAnimationTests(unittest.TestCase):
         self.assertGreater(guard.suspicion, 0)
         self.assertEqual(guard.sprite_key(), "sight_guard.idle.right.0")
 
+    def test_flashlight_turns_a_patrolling_guard_before_regular_detection(self):
+        game = self.game
+        guard = game.guard
+        game.reporter.hidden = False
+        game.reporter.x, game.reporter.y, game.reporter.direction = 700, 700, "right"
+        guard.x, guard.y, guard.direction = 950, 700, "right"
+        guard.delay = 0
+        game.flashlight_on = True
+        for _ in range(3):
+            game.update(.05, 0, 0)
+        self.assertEqual(guard.direction, "left")
+        self.assertFalse(guard.moving)
+        self.assertGreater(guard.light_look, 0)
+        self.assertEqual(guard.state, "patrol")
+        for _ in range(22):
+            game.update(.05, 0, 0)
+        self.assertEqual(guard.state, "chase")
+
+    def test_flashlight_does_not_alert_guard_through_a_bookshelf(self):
+        guard = self.game.guard
+        self.game.reporter.hidden = False
+        self.game.reporter.x, self.game.reporter.y = 430, 500
+        self.game.reporter.direction = "up"
+        guard.x, guard.y = 430, 680
+        self.assertFalse(self.game.room.line_clear((430, 500), (430, 680)))
+        guard.notice_flashlight(.2, self.game.reporter, self.game.room, True)
+        self.assertEqual(guard.light_look, 0)
+
     def test_cadence_depends_on_distance_not_number_of_updates(self):
         guard = self.game.guard
         results = []

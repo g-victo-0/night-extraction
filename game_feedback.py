@@ -95,11 +95,12 @@ class Feedback:
                 continue
             value = max(0, min(1, guard.suspicion))
             state = guard.state
-            if value <= .02 and state not in ("search", "chase"):
+            light_seen = guard.light_look > 0
+            if value <= .02 and state not in ("search", "chase") and not light_seen:
                 continue
             x, y = guard.x * SCALE, guard.y * SCALE + 59
             color = (234, 174, 104) if state == "chase" else (213, 207, 164)
-            label = "추격" if state == "chase" else "수색" if state == "search" else "의심"
+            label = "추격" if state == "chase" else "빛 감지" if light_seen else "수색" if state == "search" else "의심"
             panel(x - 24, y - 3, 48, 5, (14, 23, 29), 225)
             panel(x - 23, y - 2, 46 * (1 if state == "chase" else value), 3, color, 240)
             game.ui.small.draw(x, y + 12, label, color, "center")
@@ -130,12 +131,15 @@ class Feedback:
 
         player = game.reporter
         chasing = any(g.active and g.state == "chase" for g in game.guards)
+        light_seen = any(g.active and g.light_look > 0 for g in game.guards)
         suspicious = any(g.active and g.suspicion > .1 for g in game.guards)
         searching = any(g.active and g.state == "search" for g in game.guards)
         if player.hidden:
             status, hint, color = "은신 중", "경비가 떠날 때까지 기다리기", (156, 197, 176)
         elif chasing:
             status, hint, color = "추격 중", "책장으로 시야를 끊으세요", (234, 174, 104)
+        elif light_seen:
+            status, hint, color = "손전등 빛 감지", "R 손전등 끄기 · 엄폐", (223, 207, 157)
         elif suspicious:
             status, hint, color = "시선 감지", "빛의 범위에서 벗어나세요", (223, 207, 157)
         elif searching:
