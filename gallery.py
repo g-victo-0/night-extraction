@@ -264,4 +264,7 @@ class Gallery(CampaignRoom):
             self.ui.small.draw(x, 320, label, MUTED, "center")
             self.ui.body.draw(x, 287, value, LIGHT, "center")
         self.ui.body.draw(640, 357, self.ui.body.fit(self.edition().headline, 640), LIGHT, "center")
+        result = getattr(self, "scrapbook_result", None)
+        if result:
+            self.ui.small.draw(640, 252, result, (231, 196, 128), "center")
         self.ui.small.draw(640, 227, "Esc  타이틀로", MUTED, "center")

@@ -19,6 +19,8 @@ from scene_camera import SceneCamera
 from ui import DARK, GOLD, LIGHT, MUTED, Text, frame, panel
 from soundscape import Soundtrack, set_effects_volume
 from save_game import SaveSlot, restore, snapshot
+from scrapbook import Scrapbook
+from newspaper import KIND_HINTS, KIND_LABELS, KINDS
 
 
 ACCENT = (220, 184, 113)
@@ -27,6 +29,10 @@ FOCUS = (47, 51, 43)
 BRIGHTNESS = ("어둡게", "기본", "밝게")
 TITLE_BUTTONS = tuple((76, 342 - i * 59, 295, 49) for i in range(4))
 CONTINUE_TITLE_BUTTONS = tuple((76, 401 - i * 59, 295, 49) for i in range(5))
+FULL_TITLE_BUTTONS = tuple((76, 400 - i * 54, 295, 46) for i in range(6))
+PAPER = (223, 207, 173)
+INK = (43, 39, 32)
+RUST = (126, 53, 37)
 TITLE_TRANSITION = .9
 CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
@@ -74,8 +80,9 @@ class Settings:
 
 
 class Application:
-    def __init__(self, settings=None, save_slot=None):
+    def __init__(self, settings=None, save_slot=None, scrapbook=None):
         self.settings = settings if settings is not None else Settings()
+        self.scrapbook = scrapbook if scrapbook is not None else Scrapbook()
         # Tests and tools pass no slot and keep the autosave in memory.
         self.save_slot = save_slot if save_slot is not None else SaveSlot()
         self.can_continue = self.save_slot.exists
@@ -104,11 +111,12 @@ class Application:
     def title_choices(self):
         label = "다시 하기" if self.has_played else "게임 시작"
         choices = (("new_game", "새 게임" if self.can_continue else label),
+                   ("scrapbook", f"스크랩북  {len(self.scrapbook)}/{len(KINDS)}"),
                    ("controls", "조작 방법"), ("settings", "설정"), ("exit", "게임 종료"))
         return (("continue", "이어하기"), *choices) if self.can_continue else choices
 
     def title_buttons(self):
-        return CONTINUE_TITLE_BUTTONS if self.can_continue else TITLE_BUTTONS
+        return FULL_TITLE_BUTTONS if self.can_continue else CONTINUE_TITLE_BUTTONS
 
     def choices(self):
         if self.screen == "title":
@@ -133,6 +141,8 @@ class Application:
             return [(430, 403 - i * 66, 420, 52) for i in range(4)]
         if self.screen == "settings":
             return [(334, 425 - i * 71, 612, 52) for i in range(3)] + [(334, 206, 168, 46)]
+        if self.screen == "scrapbook":
+            return [(64, 40, 168, 46)]
         return [(334, 133, 168, 46)]
 
     def show(self, screen, selected=0):
@@ -202,7 +212,7 @@ class Application:
             self.reset_to_title()
         elif self.screen == "pause":
             self.show(self.paused_screen)
-        elif self.screen in ("controls", "settings"):
+        elif self.screen in ("controls", "settings", "scrapbook"):
             self.show(self.parent_screen, self.parent_selection)
         else:
             return False
@@ -244,7 +254,7 @@ class Application:
             self.show("play")
         elif action == "resume":
             self.show(self.paused_screen)
-        elif action in ("controls", "settings"):
+        elif action in ("controls", "settings", "scrapbook"):
             self.parent_screen, self.parent_selection = self.screen, self.selected
             self.show(action)
         elif action in ("brightness", "music_volume", "effects_volume"):
@@ -336,6 +346,15 @@ class Application:
         self.show("play")
         self.passage_camera.arrive()
 
+    def collect_edition(self):
+        game = self.game
+        page = game.edition()
+        new = self.scrapbook.record(page, game.run_stats, len(game.album.evidence))
+        label = KIND_LABELS[page.kind]
+        total = f"{len(self.scrapbook)}/{len(KINDS)}"
+        game.scrapbook_result = (f"스크랩북에 새 신문 · {label}  ({total})" if new
+                                 else f"이미 모은 신문 · {label}  ({total})")
+
     def autosave(self, entry):
         if self.archive is None:
             return
@@ -384,6 +403,9 @@ class Application:
         if self.screen == "title":
             self.title_guard.patrol(dt)
         if self.screen == "play":
+            if (self.game.next_room == "ending" and hasattr(self.game, "edition")
+                    and not getattr(self.game, "scrapbook_result", None)):
+                self.collect_edition()
             if self.saved_run and self.game.next_room == "ending":
                 # A finished story should not be offered as a checkpoint.
                 self.save_slot.clear()
@@ -519,7 +541,61 @@ class Application:
             self.label.draw(x + offset + 20, y + height / 2, label,
                             LIGHT if focused else MUTED, alpha=alpha)
 
+    def draw_scrapbook(self):
+        panel(0, 0, 1280, 720, SHADE, 214)
+        self.heading.draw(64, 662, "스크랩북")
+        self.small.draw(64, 624, f"모은 신문  {len(self.scrapbook)} / {len(KINDS)}   ·   "
+                                 "엔딩마다 1면이 이곳에 모인다", MUTED)
+        self.small.draw(1216, 662, "Esc  뒤로", MUTED, "right")
+        width, height, gap = 224, 470, 14
+        left = (1280 - len(KINDS) * width - (len(KINDS) - 1) * gap) / 2
+        for index, kind in enumerate(KINDS):
+            x, y = left + index * (width + gap), 116
+            page = self.scrapbook.pages.get(kind)
+            self.draw_clipping(x, y, width, height, kind, page)
+
+    def draw_clipping(self, x, y, width, height, kind, page):
+        top = y + height
+        label = KIND_LABELS[kind]
+        if page is None:
+            panel(x, y, width, height, (24, 32, 34))
+            panel(x + 1, y + 1, width - 2, height - 2, (14, 21, 24))
+            self.small.draw(x + width / 2, top - 34, label, MUTED, "center")
+            self.title_font.draw(x + width / 2, y + height / 2 + 36, "?", (52, 62, 62), "center")
+            self.small.draw(x + width / 2, y + 150, "아직 모으지 못한 신문", MUTED, "center")
+            for row, line in enumerate(self.small.wrap("조건 · " + KIND_HINTS[kind], width - 32)):
+                self.small.draw(x + 16, y + 104 - row * 22, line, (150, 164, 156))
+            return
+        panel(x + 5, y - 5, width, height, (4, 9, 12))
+        panel(x, y, width, height, PAPER)
+        self.small.draw(x + width / 2, top - 28, "새벽일보", INK, "center")
+        panel(x + 14, top - 46, width - 28, 2, INK)
+        panel(x + 14, top - 50, width - 28, 1, INK)
+        panel(x + 14, top - 82, 74, 22, RUST)
+        self.small.draw(x + 51, top - 71, label, PAPER, "center")
+        if page.get("verified"):
+            panel(x + 94, top - 82, 74, 22, INK)
+            self.small.draw(x + 131, top - 71, "교차 검증", PAPER, "center")
+        row_y = top - 112
+        for line in self.label.wrap(page["headline"], width - 28)[:4]:
+            self.label.draw(x + 14, row_y, line, INK)
+            row_y -= 30
+        if page.get("subhead"):
+            for line in self.small.wrap(page["subhead"], width - 28)[:2]:
+                self.small.draw(x + 14, row_y - 4, line, RUST)
+                row_y -= 21
+        panel(x + 14, y + 126, width - 28, 1, (160, 135, 101))
+        elapsed = page.get("elapsed", 0)
+        details = (f"현장 {elapsed // 60:02}:{elapsed % 60:02}  ·  재시도 {page.get('retries', 0)}",
+                   f"증거 사진 {page.get('evidence', 0)}/4",
+                   f"{page.get('date', '')}  ·  {page.get('count', 1)}회 발행")
+        for row, line in enumerate(details):
+            self.small.draw(x + 14, y + 100 - row * 26, line, INK)
+
     def draw_overlay(self):
+        if self.screen == "scrapbook":
+            self.draw_scrapbook()
+            return
         panel(0, 0, 1280, 720, SHADE, 182)
         if self.screen == "pause":
             x, y, width, height = 392, 122, 496, 476
