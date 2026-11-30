@@ -59,12 +59,22 @@ class SecurityCameraTests(unittest.TestCase):
         self.assertTrue(any(guard.state == "search" for guard in self.vault.guards))
         self.assertEqual(self.vault.sound_at, (self.reporter.x, self.reporter.y))
 
-    def test_hidden_reporter_and_rehearsal_are_not_spotted(self):
+    def test_rehearsal_still_sounds_the_alarm(self):
         self.spot()
         self.vault.rehearsal = True
         self.vault.update_guards(.02)
-        self.assertEqual(self.camera.alert, 0)
-        self.vault.rehearsal = False
+        self.assertGreater(self.camera.alert, 0)
+        self.assertFalse(self.vault.caught)
+
+    def test_moving_through_the_cone_for_a_moment_is_enough(self):
+        self.spot()
+        self.camera.watch = 0
+        steps = round(SecurityCamera.SPOT_TIME / .02) + 1
+        alarms = [self.camera.update(.02, self.reporter, self.vault.room) for _ in range(steps)]
+        self.assertTrue(any(alarms))
+
+    def test_hidden_reporter_is_not_spotted(self):
+        self.spot()
         self.reporter.hidden = True
         self.camera.watch = SecurityCamera.SPOT_TIME - .01
         self.vault.update_guards(.02)

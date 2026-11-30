@@ -84,6 +84,8 @@ class Vault(CampaignRoom):
     def draw(self):
         if self.intro is None:
             super().draw()
+            if not (self.stage_complete or self.caught):
+                self.camera.draw_alarm()
         else:
             self.intro.draw()
 
@@ -198,13 +200,14 @@ class Vault(CampaignRoom):
             self.notify("봉인이 풀렸다 · E로 기밀문서 회수")
 
     def update_guards(self, dt):
-        if self.camera.update(dt, self.reporter, self.room, armed=not self.rehearsal):
+        # The camera also runs in rehearsal: guards still cannot catch the reporter there.
+        if self.camera.update(dt, self.reporter, self.room):
             self.camera_alarm()
         return super().update_guards(dt)
 
     def camera_alarm(self):
         position = (self.reporter.x, self.reporter.y)
-        self.feedback.sound("bell")
+        self.feedback.sound("alarm")
         self.sound_at, self.noise_time = position, 3
         for guard in self.guards:
             if guard.active:

@@ -11,7 +11,7 @@ class SecurityCamera:
     HALF_ANGLE = math.radians(18)
     SWEEP = math.radians(35)
     PERIOD = 7.0
-    SPOT_TIME = .55
+    SPOT_TIME = .35
     ALERT_TIME = 2.4
     COOLDOWN = 4.0
 
@@ -39,7 +39,7 @@ class SecurityCamera:
             return False
         return room.line_clear((self.x, self.y), (player.x, player.y))
 
-    def update(self, dt, player, room, *, armed=True):
+    def update(self, dt, player, room):
         """Advance the sweep. Return True on the frame the camera raises an alert."""
         self.alert = max(0.0, self.alert - dt)
         self.cooldown = max(0.0, self.cooldown - dt)
@@ -47,10 +47,10 @@ class SecurityCamera:
             # Hold on the reporter's last position while the alarm sounds.
             return False
         self.time += dt
-        if armed and not self.cooldown and self.sees(player, room):
+        if not self.cooldown and self.sees(player, room):
             self.watch += dt
         else:
-            self.watch = max(0.0, self.watch - dt * 2)
+            self.watch = max(0.0, self.watch - dt)
         if self.watch < self.SPOT_TIME:
             return False
         self.watch = 0.0
@@ -66,6 +66,18 @@ class SecurityCamera:
             color = (round(132 + 120 * warning), round(206 - 90 * warning), round(232 - 140 * warning))
             alpha, rim = round(62 + 40 * warning), 14
         light_fan((self.x, self.y), self.angle, self.HALF_ANGLE, self.RANGE, room, color, alpha, rim_alpha=rim)
+
+    def draw_alarm(self):
+        """Pulse the screen edges red while the alarm sounds."""
+        if not self.alert:
+            return
+        alpha = round(70 + 60 * math.sin(self.alert * 14))
+        for inset in range(6):
+            fade = alpha * (1 - inset / 6)
+            panel(0, 720 - 8 - inset * 8, 1280, 8, (200, 40, 32), fade)
+            panel(0, inset * 8, 1280, 8, (200, 40, 32), fade)
+            panel(inset * 8, 0, 8, 720, (200, 40, 32), fade)
+            panel(1280 - 8 - inset * 8, 0, 8, 720, (200, 40, 32), fade)
 
     def draw(self):
         x, y = self.x * SCALE, self.y * SCALE

@@ -6,7 +6,7 @@ import pico2d as p
 
 ASSETS = Path(__file__).parent / "assets/sound"
 EFFECT_LEVELS = {"footstep": .16, "paper": .35, "discovery": .38,
-                 "latch": .42, "bell": .52, "switch": .30}
+                 "latch": .42, "bell": .52, "switch": .30, "alarm": .40}
 _effects = {}
 _effects_volume = 70
 
