@@ -39,6 +39,22 @@ def alarm_border(alpha):
         panel(1280 - 8 - inset * 8, 0, 8, 720, ALARM_RED, fade)
 
 
+def rotated_rect(cx, cy, width, height, rad, color, alpha=255, dx=0, dy=0):
+    """Fill a rectangle turned by rad (counter-clockwise) around (cx, cy), offset in its own axes."""
+    cos, sin = math.cos(rad), math.sin(rad)
+    ox, oy = cx + dx * cos - dy * sin, cy + dx * sin + dy * cos
+    corners = [(ox + x * cos - y * sin, oy + x * sin + y * cos)
+               for x, y in ((-width / 2, -height / 2), (width / 2, -height / 2),
+                            (width / 2, height / 2), (-width / 2, height / 2))]
+    color = pico2d.SDL_Color(*color, max(0, min(255, round(alpha))))
+    points = [pico2d.SDL_Vertex(pico2d.SDL_FPoint(x, 720 - y), color, pico2d.SDL_FPoint()) for x, y in corners]
+    vertices = (pico2d.SDL_Vertex * 6)(*(points[i] for i in (0, 1, 2, 0, 2, 3)))
+    renderer = pico2d.clear_canvas.__globals__["renderer"]
+    pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_BLEND)
+    pico2d.SDL_RenderGeometry(renderer, None, vertices, 6, None, 0)
+    pico2d.SDL_SetRenderDrawBlendMode(renderer, pico2d.SDL_BLENDMODE_NONE)
+
+
 def frame(x, y, width, height, fill=DARK, alpha=255):
     panel(x + 4, y - 5, width, height, (5, 10, 13), alpha * .74)
     panel(x, y, width, height, fill, alpha)
@@ -278,6 +294,42 @@ class Interface:
         panel(x - 3, y - 3, 6, 6, (126, 178, 196))
         panel(x + 7, y + 3, 3, 2, (238, 222, 170))
 
+    def polaroid(self, image, caption, cx, cy, degrees, alpha=255, *, evidence=False,
+                 width=210, height=172, tape=False):
+        """A tilted instant photo: white border, the captured image, a caption and an evidence stamp."""
+        rad = math.radians(degrees)
+        cos, sin = math.cos(rad), math.sin(rad)
+
+        def at(dx, dy):
+            return cx + dx * cos - dy * sin, cy + dx * sin + dy * cos
+
+        photo_width, photo_height = width - 16, height - 42
+        photo_dy = height / 2 - 8 - photo_height / 2
+        rotated_rect(cx, cy, width, height, rad, (5, 10, 13), alpha * .55, 5, -5)
+        rotated_rect(cx, cy, width, height, rad, (238, 232, 216), alpha)
+        rotated_rect(cx, cy, photo_width, photo_height, rad, (24, 28, 30), alpha, 0, photo_dy)
+        if image is not None:
+            image.opacify(alpha / 255)
+            image.composite_draw(rad, "", *at(0, photo_dy), photo_width, photo_height)
+            image.opacify(1)
+        if evidence:
+            stamp = (-photo_width / 2 + 29, photo_dy + photo_height / 2 - 15)
+            rotated_rect(cx, cy, 46, 18, rad, (150, 46, 34), alpha, *stamp)
+            self.rotated_text("증거", (246, 230, 205), *at(*stamp), rad, alpha)
+        label = self.small.fit(caption, width - 20)
+        self.rotated_text(label, INK if evidence else (96, 92, 84), *at(0, -height / 2 + 17), rad, alpha)
+        if tape:
+            # Strips across the two top corners, angled a little against the photo.
+            for side in (-1, 1):
+                rotated_rect(*at(side * (width / 2 - 12), height / 2 - 6), 46, 16,
+                             rad - side * .6, (226, 214, 170), alpha * .72)
+
+    def rotated_text(self, text, color, x, y, rad, alpha=255):
+        image = self.small.image(text, color)
+        image.opacify(alpha / 255)
+        image.composite_draw(rad, "", x, y, image.w, image.h)
+        image.opacify(1)
+
     def hidden_locker(self, locker):
         x, y = locker.x * SCALE + 38, locker.y * SCALE - 50
         frame(x, y, 166, 60)
@@ -285,7 +337,7 @@ class Interface:
         self.key(x + 12, y + 19, "E")
         self.small.draw(x + 56, y + 20, "나오기")
 
-    def notebook(self, journal, selected, actor_x=835):
+    def notebook(self, journal, selected, actor_x=835, photo=None):
         x = 24 if actor_x > 835 else 650
         frame(x, 68, 606, 584)
         self.heading.draw(x + 26, 612, "취재 수첩")
@@ -312,6 +364,12 @@ class Interface:
                 self.small.draw(x + 205, 460 - offset, line)
                 offset += 24
             offset += 11
+        if photo is not None:
+            # Tape the evidence photo under the note, as in a reporter's notebook.
+            text_bottom = 460 - offset
+            scale = max(.62, min(1, (text_bottom - 150) / 190))
+            self.polaroid(photo.image, photo.caption, x + 392, text_bottom - 14 - 86 * scale, -4,
+                          evidence=True, width=210 * scale, height=172 * scale, tape=True)
         heading_rule(x + 26, 119, 554)
         self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)
 

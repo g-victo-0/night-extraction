@@ -83,6 +83,17 @@ class PhotoTests(unittest.TestCase):
         album.add(Photo("기밀문서고", "금고 다시", "vault"))
         self.assertEqual([photo.caption for photo in album.front_page()], ["전표", "금고 다시", "a"])
 
+    def test_notebook_entries_show_the_matching_evidence_photo(self):
+        album = Album()
+        self.assertIsNone(album.for_entry("deduction"))
+        transfer = Photo("서고", "복원한 송금 전표", "transfer")
+        album.add(Photo("서고", "a"))
+        album.add(transfer)
+        self.assertIs(album.for_entry("photo-transfer"), transfer)
+        self.assertIs(album.for_entry("deduction"), transfer)
+        self.assertIsNone(album.for_entry("documents"))
+        self.assertIsNone(album.for_entry("purpose"))
+
     def test_film_runs_out_and_is_shared_between_rooms(self):
         self.face(self.archive, "southeast-books")
         for _ in range(FILM - 1):

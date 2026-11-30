@@ -17,6 +17,13 @@ EVIDENCE = (
     ("vault", "열린 금고 속 기밀문서"),
 )
 EVIDENCE_TITLES = dict(EVIDENCE)
+# Notebook entries that show the matching evidence photo: the photo note and the clue it proves.
+EVIDENCE_ENTRIES = {
+    "transfer": ("photo-transfer", "deduction"),
+    "circuit": ("photo-circuit", "workshop-power"),
+    "ledger": ("photo-ledger", "gallery-deduction"),
+    "vault": ("photo-vault", "documents"),
+}
 REACH = 330
 HALF_ANGLE = math.radians(42)
 FRAME_WIDTH, FRAME_HEIGHT = 300, 210
@@ -45,6 +52,13 @@ class Album:
             # A retake of the same evidence replaces the earlier shot.
             self.photos = [old for old in self.photos if old.evidence != photo.evidence]
         self.photos.append(photo)
+
+    def for_entry(self, key):
+        """The evidence photo attached to a notebook entry, if the reporter took one."""
+        for evidence, entries in EVIDENCE_ENTRIES.items():
+            if key in entries:
+                return next((photo for photo in self.photos if photo.evidence == evidence), None)
+        return None
 
     @property
     def evidence(self):

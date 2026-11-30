@@ -11,7 +11,7 @@ from guard import SightGuard
 from investigation_map import draw_investigation_map
 from player import Reporter
 from room import Archive
-from ui import INK, Interface, frame, panel
+from ui import Interface, frame, panel
 from game_feedback import Feedback
 from hints import HINT_DELAY, HINT_KEY, HINT_TITLE, hint_for
 from security_camera import SecurityCamera
@@ -595,19 +595,9 @@ class Game:
         photo = self.last_photo
         lift = min(1, (2.2 - self.photo_preview) / .25)
         alpha = 255 * min(1, self.photo_preview / .4)
-        x, y = 1046, 104 + 14 * lift
-        panel(x + 5, y - 5, 210, 172, (5, 10, 13), alpha * .6)
-        panel(x, y, 210, 172, (238, 232, 216), alpha)
-        panel(x + 8, y + 34, 194, 130, (24, 28, 30), alpha)
-        if photo.image is not None:
-            photo.image.opacify(alpha / 255)
-            photo.image.draw(x + 105, y + 99, 194, 130)
-            photo.image.opacify(1)
-        if photo.evidence:
-            panel(x + 14, y + 140, 46, 18, (150, 46, 34), alpha)
-            self.ui.small.draw(x + 37, y + 149, "증거", (246, 230, 205), "center", alpha=alpha)
-        self.ui.small.draw(x + 105, y + 17, self.ui.small.fit(photo.caption, 190),
-                           INK if photo.evidence else (96, 92, 84), "center", alpha=alpha)
+        # Tilted about ten degrees, like a print tossed onto the desk.
+        self.ui.polaroid(photo.image, photo.caption, 1146, 196 + 14 * lift, 10, alpha,
+                         evidence=bool(photo.evidence))
 
     def draw_caught(self):
         self.ui.caught()
@@ -651,7 +641,8 @@ class Game:
         if self.draw_modal():
             return
         if self.journal_open:
-            self.ui.notebook(self.journal, self.journal_index, self.reporter.x)
+            key = list(self.journal.entries)[self.journal_index]
+            self.ui.notebook(self.journal, self.journal_index, self.reporter.x, self.album.for_entry(key))
             return
         if self.bag_open:
             self.ui.bag(self.has_item)
