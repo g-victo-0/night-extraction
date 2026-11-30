@@ -7,11 +7,12 @@ import pico2d as p
 
 from capture_scene import CaptureScene
 from effects import flashlight_beam
-from game import FORWARD_DESTINATIONS, Game
+from game import BACKTRACK_DESTINATIONS, BACKTRACK_DURATION, FORWARD_DESTINATIONS, FORWARD_DURATION, Game
 from gallery import Gallery
 from guard import SightGuard
 from vault import Vault
 from player import Reporter
+from passage_camera import PassageCamera
 from room import SCALE, WIDTH, Archive
 from restoration import Restoration
 from scene_camera import SceneCamera
@@ -85,6 +86,7 @@ class Application:
         self.selected = self.parent_selection = 0
         self.save_failed = False
         self.title_camera = SceneCamera()
+        self.passage_camera = PassageCamera()
         self.title_transition = None
         self.title_start_label = "게임 시작"
         self.prepare_title()
@@ -145,6 +147,7 @@ class Application:
 
     def close_cinematics(self):
         self.finish_title_transition()
+        self.passage_camera.close()
         if self.capture is not None:
             self.capture.close()
             self.capture = None
@@ -345,13 +348,18 @@ class Application:
         if self.screen == "title":
             self.title_guard.patrol(dt)
         if self.screen == "play":
+            self.passage_camera.update(dt)
             self.game.reporter.quiet = quiet
             self.game.update(dt, horizontal, vertical)
             if self.game.caught:
+                self.passage_camera.close()
                 self.capture = CaptureScene(self.game)
                 self.show("capture")
             elif self.game.stage_complete and self.game.transition_ready():
                 self.advance()
+                self.passage_camera.arrive()
+            elif self.passage_camera.arrival_time is not None and (self.game.modal_open or self.game.stage_complete):
+                self.passage_camera.close()
             if self.title_transition is not None:
                 self.title_transition += dt
                 if (self.title_transition >= TITLE_TRANSITION or self.game is not self.archive
@@ -383,7 +391,7 @@ class Application:
             beam = flashlight_beam if self.game.flashlight_on and not self.game.reporter.hidden else None
             self.draw_title_world(self.game.reporter, 1 - ease, flashlight=beam)
         elif paused or self.screen == "play":
-            self.game.draw()
+            self.draw_play()
         elif self.screen == "title":
             self.draw_title_world(self.title_reporter, 1)
         else:
@@ -398,6 +406,8 @@ class Application:
                 self.draw_title(opacity=max(0, 1 - progress / .7), offset=round(-72 * ease),
                                 start_label=self.title_start_label, selected=0)
                 return
+            if self.passage_camera.arrival_time is not None and not self.game.modal_open:
+                return
             if self.game.rehearsal and not (self.game.modal_open or self.game.stage_complete):
                 frame(22, 615, 154, 28)
                 self.small.draw(99, 630, "F1   리허설", ACCENT, "center")
@@ -407,6 +417,17 @@ class Application:
             return
         self.draw_overlay()
         self.draw_buttons()
+
+    def draw_play(self):
+        game = self.game
+        if game.stage_complete and game.next_room in FORWARD_DESTINATIONS:
+            self.passage_camera.draw_departure(game, north=True, duration=FORWARD_DURATION)
+        elif game.stage_complete and game.next_room in BACKTRACK_DESTINATIONS:
+            self.passage_camera.draw_departure(game, north=False, duration=BACKTRACK_DURATION)
+        elif self.passage_camera.arrival_time is not None and not game.modal_open:
+            self.passage_camera.draw_arrival(game)
+        else:
+            game.draw()
 
     def failure_menu_x(self):
         return 76 if self.game.reporter.x >= WIDTH / 2 else 858

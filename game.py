@@ -63,6 +63,7 @@ class Game:
         self.capturing_guard = None
         self.capture_reason = ""
         self.complete_time = 0.0
+        self.exit_start_time = 0.0
         self.toast = ""
         self.toast_time = 0.0
         self.focus_name = None
@@ -246,8 +247,9 @@ class Game:
             self.return_pose = (self.reporter.x, self.reporter.y, self.reporter.direction)
         self.stage_complete = True
         self.next_room = destination
-        self.complete_time = (FORWARD_DURATION if destination in FORWARD_DESTINATIONS
-                              and self.room.north_gate_open else 0.0)
+        self.exit_start_time = (FORWARD_DURATION - .15 if destination in FORWARD_DESTINATIONS
+                                and self.room.north_gate_open else 0.0)
+        self.complete_time = self.exit_start_time
         self.reporter.stop()
 
     def transition_ready(self):
