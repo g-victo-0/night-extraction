@@ -49,14 +49,15 @@ def music_state(app):
         return "ending", 0.0, duck
     if app.screen in ("capture", "game_over") or game.caught:
         return "stealth", 1.0, .48 if app.screen == "game_over" else duck
+    if getattr(getattr(game, "campaign", None), "alarm", False):
+        # Once the documents are gone the night turns into an escape.
+        return "escape", 0.0, duck
     guards = [g for g in game.guards if g.active]
     tension = max((g.suspicion * .55 for g in guards), default=0.0)
     if any(g.state == "chase" for g in guards):
         tension = 1.0
     elif any(g.state == "search" for g in guards):
         tension = max(tension, .40)
-    if getattr(getattr(game, "campaign", None), "alarm", False):
-        tension = max(tension, .58)
     return "stealth", tension, duck
 
 

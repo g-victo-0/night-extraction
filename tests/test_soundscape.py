@@ -40,6 +40,20 @@ class SoundscapeTests(unittest.TestCase):
         self.app.screen = "play"
         self.assertEqual(audio.music_state(self.app)[0], "ending")
 
+    def test_stolen_documents_switch_to_the_escape_track_until_the_ending(self):
+        from gallery import Gallery
+        from restoration import Restoration
+        gallery = self.app.game = Gallery(Restoration(Game()))
+        self.app.show("play")
+        self.assertEqual(audio.music_state(self.app)[0], "stealth")
+        gallery.campaign.alarm = True
+        self.assertEqual(audio.music_state(self.app), ("escape", 0, 1))
+        gallery.next_room = "ending"
+        self.assertEqual(audio.music_state(self.app)[0], "ending")
+        with wave.open(str(audio.ASSETS / "music-escape.wav")) as track:
+            self.assertEqual((track.getframerate(), track.getnchannels()), (44100, 2))
+            self.assertAlmostEqual(track.getnframes() / 44100, 32, places=2)
+
     def test_settings_persist_independent_volumes_and_reject_invalid_values(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)/"settings.json"

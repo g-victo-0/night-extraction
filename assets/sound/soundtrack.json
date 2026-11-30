@@ -1,5 +1,6 @@
 {
   "bpm": 80,
+  "escape_bpm": 120,
   "sample_rate": 44100,
   "composer": "Original procedural score for Night Extraction",
   "tracks": {
@@ -25,6 +26,12 @@
       "seconds": 24.0,
       "peak_dbfs": -3.82,
       "rms_dbfs": -20.0,
+      "loop_step": 0.0
+    },
+    "music-escape": {
+      "seconds": 32.0,
+      "peak_dbfs": -6.9,
+      "rms_dbfs": -19.17,
       "loop_step": 0.0
     }
   }

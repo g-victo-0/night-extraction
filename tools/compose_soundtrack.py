@@ -1,6 +1,7 @@
 """Render original, deterministic music. Requires NumPy only when rebuilding assets.
 
-Four 16-bit stereo WAVs; the stealth and tension stems share a 48-second grid.
+Five 16-bit stereo WAVs; the stealth and tension stems share a 48-second grid.
+The escape track plays after the documents are taken: 120 BPM, 32 seconds.
 No external recordings, samples or runtime synthesis dependencies.
 """
 from pathlib import Path
@@ -88,6 +89,34 @@ def write(name, data, target_rms=.105):
             "loop_step": round(float(np.max(np.abs(data[0]-data[-1]))), 6)}
 
 
+def escape_track():
+    """Driving chase music: eighth-note bass, kick and hats, and a two-note siren figure."""
+    beat = .5
+    bar_length = beat * 4
+    track = np.zeros((round(RATE * bar_length * 16), 2), dtype=np.float64)
+    for bar in range(16):
+        chord = CHORDS[bar % 4]
+        at = bar * bar_length
+        root = chord[0] - 12
+        for j in range(8):
+            pitch = root if j % 2 == 0 else root + 12
+            add(track, at + j * beat / 2, pitch, .24, .12 if j % 2 == 0 else .07, 0, 'bass')
+        for j in range(16):
+            add(track, at + j * beat / 4 + .004, 0, .09, .07 if j % 2 else .04, .35, 'tick')
+        for j in (0, 1.5, 2, 3.5):
+            add(track, at + j * beat, 0, .35, .16 if j in (0, 2) else .1, 0, 'drum')
+        siren = (chord[-1] + 12, chord[-2] + 12)
+        for j in range(4):
+            add(track, at + j * beat, siren[j % 2], .42, .05, -.4 if j % 2 else .4, 'pluck')
+        add(track, at, chord[1], bar_length * .9, .04, -.3, 'pad')
+        add(track, at, chord[2], bar_length * .9, .035, .3, 'pad')
+        if bar % 4 == 3:
+            # A short roll into the next phrase.
+            for j in range(8):
+                add(track, at + 3 * beat + j * beat / 8, 0, .07, .05 + j * .012, -.2, 'tick')
+    return track
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     beds = {name: np.zeros((round(RATE*LENGTH), 2), dtype=np.float64)
@@ -135,7 +164,9 @@ def main():
         if bar%2==0:
             add(ending, bar*BAR+BEAT*2, chord[-1]+12, 3.6, .065, .16)
     report['music-ending'] = write('music-ending', ending, .10)
-    (OUT/'soundtrack.json').write_text(json.dumps({"bpm": 80, "sample_rate": RATE,
+    # Rendered last so the shared noise generator gives the earlier tracks the same samples.
+    report['music-escape'] = write('music-escape', escape_track(), .11)
+    (OUT/'soundtrack.json').write_text(json.dumps({"bpm": 80, "escape_bpm": 120, "sample_rate": RATE,
         "composer": "Original procedural score for Night Extraction", "tracks": report},
         ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2))
