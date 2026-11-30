@@ -31,8 +31,8 @@ TITLE_TRANSITION = .9
 CONTROLS = (
     ("W A S D", "이동하고 바라보는 방향 바꾸기"),
     ("E", "대상 앞에서 조사 · 숨기 · 문 열기"),
-    ("Tab  /  1·2", "가방 열기 · 장착 칸 선택 · 가방에서 A/D 교체"),
-    ("R", "1번 손전등 켜기/끄기 · 2번 질주 앰풀 사용"),
+    ("R", "손전등 켜기/끄기 (항상 휴대)"),
+    ("Tab  /  Space", "가방 열기 / 가방의 아이템 사용"),
     ("J", "취재 수첩 열기"),
     ("Caps Lock", "찾은 지도 펼치기"),
     ("Shift", "누른 채 이동하면 발소리가 줄어듦"),
@@ -343,7 +343,6 @@ class Application:
 
     def advance(self):
         rehearsal = self.game.rehearsal
-        selected_slot = self.game.selected_slot
         flashlight_on = self.game.flashlight_on
         boost = self.game.boost
         destination = getattr(self.game, "next_room", None)
@@ -375,7 +374,6 @@ class Application:
             self.gallery.come_back()
             self.game = self.gallery
         self.game.rehearsal = rehearsal
-        self.game.selected_slot = selected_slot
         self.game.flashlight_on = flashlight_on
         self.game.boost = boost
         if rehearsal or destination in FORWARD_DESTINATIONS:

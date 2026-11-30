@@ -156,7 +156,7 @@ class Replay:
                    and guard.x > 1430 and guard.direction == "down")
         self.press(p.SDLK_e)
         self.investigate((970, 409)); self.snap("11-informer-note")
-        self.press(p.SDLK_1); self.press(p.SDLK_r); self.hold(1.5); self.snap("12-lit-note")
+        self.press(p.SDLK_r); self.hold(1.5); self.snap("12-lit-note")
         assert self.game.progress.informer_read
         self.press(p.SDLK_ESCAPE)
         self.press(p.SDLK_r)

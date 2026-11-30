@@ -177,21 +177,21 @@ class CampaignToolsTests(unittest.TestCase):
         vault.reenter()
         self.assertEqual(vault.room.north_door.open_amount, 1)
 
-    def test_flashlight_and_ampoule_use_separate_slots_across_rooms(self):
+    def test_flashlight_stays_on_r_and_the_ampoule_carries_across_rooms(self):
         gallery = self.gallery
         self.key(p.SDLK_r)
         self.assertTrue(gallery.flashlight_on)
+        self.assertTrue(gallery.campaign.ampoule and gallery.has_item)
         self.key(p.SDLK_TAB)
         self.app.handle_event(SimpleNamespace(type=p.SDL_MOUSEBUTTONDOWN,
                                               button=p.SDL_BUTTON_LEFT, x=724, y=359))
-        self.assertEqual(gallery.selected_slot, 1)
         self.assertTrue(gallery.campaign.ampoule)
         self.key(p.SDLK_q)
         gallery.complete("vault")
         self.app.advance()
         vault = self.app.game
         self.assertIsInstance(vault, Vault)
-        self.assertEqual(vault.selected_slot, 1)
+        self.assertTrue(vault.has_item)
         self.assertTrue(vault.flashlight_on)
         vault.complete("gallery-return")
         self.app.advance()
@@ -200,12 +200,11 @@ class CampaignToolsTests(unittest.TestCase):
 
     def test_ampoule_is_consumed_and_boost_survives_a_room_change(self):
         gallery = self.gallery
-        self.key(p.SDLK_2)
-        self.key(p.SDLK_r)
+        self.key(p.SDLK_SPACE)
         self.assertFalse(gallery.campaign.ampoule)
         self.assertFalse(gallery.flashlight_on)
         gallery.update(1, 0, 0)
-        self.key(p.SDLK_r)
+        self.key(p.SDLK_SPACE)
         self.assertAlmostEqual(gallery.boost, 3)
         gallery.complete("vault")
         self.app.advance()
@@ -216,16 +215,11 @@ class CampaignToolsTests(unittest.TestCase):
 
     def test_vault_seal_records_only_marks_scanned_with_the_flashlight(self):
         vault = self.app.game = self.app.vault = Vault(self.gallery)
-        self.key(p.SDLK_2)
         self.inspect(vault, "seal-mark")
         self.assertFalse(vault.known)
-        self.key(p.SDLK_r)
-        self.assertFalse(vault.known)
-        self.assertTrue(vault.campaign.ampoule)
         self.key(p.SDLK_d)
         self.assertFalse(vault.seal.found)
         self.assertNotIn("vault-seal", vault.journal.entries)
-        self.key(p.SDLK_1)
         self.key(p.SDLK_r)
         self.assertEqual(vault.seal.found, {0})
         self.assertFalse(vault.known)

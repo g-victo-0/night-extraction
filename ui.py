@@ -236,7 +236,7 @@ class Interface:
         panel(x + 36, y + 43, width - 72, 1, edge, 150)
         self.small.draw(x + 36, y + 21, "E / Q  닫기", ink)
         if dark:
-            self.small.draw(x + width - 36, y + 21, "1 누르고 R  손전등 켜기", LIGHT, "right")
+            self.small.draw(x + width - 36, y + 21, "R  손전등 켜기", LIGHT, "right")
 
     def map_label(self, x, y, text, *, color=LIGHT):
         width = self.small.measure(text)[0] + 18
@@ -249,20 +249,18 @@ class Interface:
         frame(1258 - width, 666, width, 34)
         self.small.draw(1244, 684, label, LIGHT, "right")
 
-    def equipment(self, slot, flashlight_on, has_ampoule=False, boost=0, quiet=False, *, show_utility=False):
-        frame(20, 20, 356 if show_utility else 202, 91)
+    def equipment(self, flashlight_on, has_item=False, boost=0, quiet=False):
+        frame(20, 20, 356, 91)
         self.small.draw(32, 94, "조용히 걷기" if quiet else "Tab 가방   J 수첩", MUTED)
         panel(32, 76, 166, 1, GOLD)
         self.item_icon(self.flashlight_image, 47, 47, 34, 28)
-        label = "1  손전등 켜짐" if flashlight_on else "1  손전등 · R"
-        self.small.draw(73, 49, label, LIGHT if slot == 0 else MUTED)
-        if show_utility:
-            panel(216, 36, 1, 31, GOLD)
-            if has_ampoule:
-                self.item_icon(self.ampoule_image, 238, 48, 28, 33)
-                self.small.draw(258, 49, "2  질주 앰풀", LIGHT if slot == 1 else MUTED)
-            else:
-                self.small.draw(233, 49, "2  빈 칸", MUTED)
+        self.small.draw(73, 49, "R  손전등 켜짐" if flashlight_on else "R  손전등", LIGHT if flashlight_on else MUTED)
+        panel(216, 36, 1, 31, GOLD)
+        if has_item:
+            self.item_icon(self.ampoule_image, 238, 48, 28, 33)
+            self.small.draw(258, 49, "Space  질주 앰풀", LIGHT)
+        else:
+            self.small.draw(233, 49, "아이템 없음", MUTED)
         if boost:
             panel(25, 26, round(172 * boost / 4), 3, (162, 207, 156))
 
@@ -303,36 +301,29 @@ class Interface:
         heading_rule(x + 26, 119, 554)
         self.small.draw(x + 26, 95, "경비 순찰 중", MUTED)
 
-    @classmethod
-    def bag_choice(cls, x, y):
-        if not cls.BAG_SLOT_Y <= y < cls.BAG_SLOT_Y + cls.BAG_SLOT_HEIGHT:
-            return None
-        for slot, left in enumerate(cls.BAG_SLOT_X):
-            if left <= x < left + cls.BAG_SLOT_WIDTH:
-                return slot
-        return None
-
-    def bag(self, selected, has_ampoule=False):
+    def bag(self, has_item=False):
         frame(330, 120, 620, 480)
         self.heading.draw(364, 554, "가방")
         self.small.draw(916, 554, "Tab / Q 닫기", MUTED, "right")
         heading_rule(364, 532, 552)
-        self.small.draw(364, 505, "1 / 2  또는 클릭으로 장착 칸 선택", MUTED)
-        for slot, x in enumerate(self.BAG_SLOT_X):
-            frame(x, self.BAG_SLOT_Y, self.BAG_SLOT_WIDTH, self.BAG_SLOT_HEIGHT,
-                  (40, 51, 49) if slot == selected else DARK)
-            if slot == selected:
-                panel(x + 2, 245, 254, 3, LIGHT)
-            self.key(x + 16, 442, str(slot + 1))
-            if slot == 0:
-                self.item_icon(self.flashlight_image, x + 129, 362, 106, 87)
-                self.body.draw(x + 129, 284, "손전등", align="center")
-            elif has_ampoule:
-                self.item_icon(self.ampoule_image, x + 129, 362, 85, 91)
-                self.body.draw(x + 129, 284, "질주 앰풀", align="center")
-            else:
-                self.small.draw(x + 129, 354, "빈 장착 칸", MUTED, "center")
-        self.small.draw(364, 190, "R  손전등 켜기/끄기  /  질주 앰풀 사용")
+        self.small.draw(364, 505, "손전등은 항상 들고 있다. 아이템은 한 개만 넣을 수 있다.", MUTED)
+        left, right = self.BAG_SLOT_X
+        frame(left, self.BAG_SLOT_Y, self.BAG_SLOT_WIDTH, self.BAG_SLOT_HEIGHT, DARK)
+        self.small.draw(left + 16, 452, "항상 휴대", MUTED)
+        self.item_icon(self.flashlight_image, left + 129, 362, 106, 87)
+        self.body.draw(left + 129, 284, "손전등", align="center")
+        self.key(left + 16, 262, "R")
+        frame(right, self.BAG_SLOT_Y, self.BAG_SLOT_WIDTH, self.BAG_SLOT_HEIGHT,
+              (40, 51, 49) if has_item else DARK)
+        self.small.draw(right + 16, 452, "아이템 칸", MUTED)
+        if has_item:
+            panel(right + 2, 245, 254, 3, LIGHT)
+            self.item_icon(self.ampoule_image, right + 129, 362, 85, 91)
+            self.body.draw(right + 129, 284, "질주 앰풀", align="center")
+            self.key(right + 16, 262, "Space")
+        else:
+            self.small.draw(right + 129, 354, "비어 있음", MUTED, "center")
+        self.small.draw(364, 190, "R  손전등 켜기/끄기   /   Space  아이템 사용")
 
     def noise_ripple(self, x, y, remaining, duration=1.5):
         renderer = pico2d.clear_canvas.__globals__["renderer"]

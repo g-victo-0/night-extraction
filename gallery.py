@@ -127,7 +127,7 @@ class Gallery(CampaignRoom):
                 self.supplies_taken = True
                 self.campaign.ampoule = True
                 self.noise((item.x, item.y - 30))
-                self.notify("질주 앰풀 획득 · 2번 선택 후 R로 사용")
+                self.notify("질주 앰풀 획득 · Space로 사용")
         elif name == "bell":
             if not self.bell_wait:
                 self.noise((item.x, item.y - 30))

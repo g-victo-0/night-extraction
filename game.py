@@ -62,7 +62,7 @@ class Game:
         self.reading_kind = None
         self.dark_document = None
         self.map_open = self.journal_open = self.bag_open = self.puzzle_open = False
-        self.journal_index = self.selected_slot = 0
+        self.journal_index = 0
         self.flashlight_on = False
         self.rehearsal = False
         self.caught = self.stage_complete = False
@@ -82,7 +82,7 @@ class Game:
         self.hinted = set()
         self.journal.add("purpose", "기자의 취재 메모", "기부금이 개인 회사로 흘러간다는 제보를 받았다.",
                          "자정에 남문이 잠겼다. 북쪽 복원실로 나갈 길을 찾아야 한다.",
-                         "WASD 이동 · E 조사 · 1번 손전등 · R 켜기/끄기")
+                         "WASD 이동 · E 조사 · R 손전등 · Space 아이템")
 
     @property
     def modal_open(self):
@@ -123,14 +123,19 @@ class Game:
         self.record("informer-note", "제보자의 후속 메모", INFORMER_NOTE)
         self.read("제보자의 후속 메모", *INFORMER_NOTE)
 
-    def use_item(self):
+    @property
+    def has_item(self):
+        """The bag holds a single item slot; only the sprint ampoule can fill it."""
+        return False
+
+    def use_flashlight(self):
         if self.reporter.hidden:
-            self.notify("사물함 안에서는 도구를 사용할 수 없다.")
-            return
-        if self.selected_slot != 0:
-            self.notify("2번 장착 칸은 비어 있다.")
+            self.notify("사물함 안에서는 손전등을 켤 수 없다.")
             return
         self.toggle_flashlight()
+
+    def use_item(self):
+        self.notify("가방의 아이템 칸이 비어 있다.")
 
     def toggle_flashlight(self):
         self.feedback.sound("switch")
@@ -342,9 +347,7 @@ class Game:
         if self.bag_open:
             if key == pico2d.SDLK_ESCAPE:
                 self.bag_open = False
-            elif key in (pico2d.SDLK_1, pico2d.SDLK_2):
-                self.selected_slot = key - pico2d.SDLK_1
-            elif key == pico2d.SDLK_r:
+            elif key == pico2d.SDLK_SPACE:
                 self.bag_open = False
                 self.use_item()
             return True
@@ -352,10 +355,8 @@ class Game:
             if key in (pico2d.SDLK_ESCAPE, pico2d.SDLK_e):
                 self.reading = self.reading_kind = None
                 self.dark_document = None
-            elif key in (pico2d.SDLK_1, pico2d.SDLK_2):
-                self.selected_slot = key - pico2d.SDLK_1
-            elif key == pico2d.SDLK_r and self.dark_document is not None and self.selected_slot == 0:
-                self.use_item()
+            elif key == pico2d.SDLK_r and self.dark_document is not None:
+                self.use_flashlight()
             return True
         if self.puzzle_open:
             return self.handle_puzzle_key(key)
@@ -378,9 +379,9 @@ class Game:
             else:
                 self.investigate()
         elif key == pico2d.SDLK_r and not self.map_open and not self.reporter.hidden:
+            self.use_flashlight()
+        elif key == pico2d.SDLK_SPACE and not self.map_open:
             self.use_item()
-        elif key in (pico2d.SDLK_1, pico2d.SDLK_2):
-            self.selected_slot = key - pico2d.SDLK_1
         return True
 
     def objective(self):
@@ -511,10 +512,6 @@ class Game:
     def handle_bag_click(self, event):
         if not (self.bag_open and not self.journal_open):
             return False
-        if event.type == pico2d.SDL_MOUSEBUTTONDOWN and event.button == pico2d.SDL_BUTTON_LEFT:
-            slot = self.ui.bag_choice(event.x, 719 - event.y)
-            if slot is not None:
-                self.selected_slot = slot
         return True
 
     def draw_map(self):
@@ -561,7 +558,7 @@ class Game:
             self.ui.noise_ripple(1240, 569, self.noise_time)
 
     def draw_equipment(self):
-        self.ui.equipment(self.selected_slot, self.flashlight_on, boost=self.boost, quiet=self.reporter.quiet)
+        self.ui.equipment(self.flashlight_on, self.has_item, self.boost, self.reporter.quiet)
 
     def floor_effect(self):
         pass
@@ -588,7 +585,7 @@ class Game:
             self.ui.notebook(self.journal, self.journal_index, self.reporter.x)
             return
         if self.bag_open:
-            self.ui.bag(self.selected_slot)
+            self.ui.bag(self.has_item)
             return
         if self.map_open:
             self.draw_map()

@@ -169,9 +169,7 @@ class Vault(CampaignRoom):
 
     def special_key(self, key):
         if self.special == "seal-inspection":
-            if key in (p.SDLK_1, p.SDLK_2):
-                self.selected_slot = key - p.SDLK_1
-            elif key == p.SDLK_r and self.selected_slot == 0:
+            if key == p.SDLK_r:
                 self.toggle_flashlight()
             elif key in (p.SDLK_a, p.SDLK_LEFT, p.SDLK_d, p.SDLK_RIGHT):
                 self.seal.move(-1 if key in (p.SDLK_a, p.SDLK_LEFT) else 1)

@@ -79,7 +79,6 @@ def snapshot(app, entry):
         "stats": {"elapsed": game.run_stats.elapsed, "retries": game.run_stats.retries},
         "progress": asdict(game.progress),
         "journal": [[key, title, list(lines)] for key, (title, lines) in game.journal.entries.items()],
-        "selected_slot": game.selected_slot,
         "rehearsal": game.rehearsal,
         "archive": {
             "map_clue_found": archive.room.map_clue_found,
@@ -209,7 +208,6 @@ def restore(app, data):
         game = app.vault
     else:
         raise ValueError(f"unknown save entry: {entry}")
-    game.selected_slot = data.get("selected_slot", 0)
     game.rehearsal = bool(data.get("rehearsal", False))
     game.journal_index = max(0, len(game.journal) - 1)
     game.toast_time = 0

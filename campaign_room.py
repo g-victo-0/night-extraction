@@ -84,18 +84,19 @@ class CampaignRoom(Game):
         super().camera_alarm()
         self.sound_at, self.noise_time = (self.reporter.x, self.reporter.y), 3
 
+    @property
+    def has_item(self):
+        return self.campaign.ampoule
+
     def use_item(self):
-        if self.selected_slot == 0:
+        if not self.campaign.ampoule:
             return super().use_item()
         if self.reporter.hidden or self.reading:
             self.notify("이 상태에서는 사용할 수 없다.")
             return
-        if self.campaign.ampoule:
-            self.campaign.ampoule = False
-            self.boost = 4
-            self.notify("질주 · 4초간 이동 속도 증가")
-        else:
-            self.notify("2번 장착 칸은 비어 있다.")
+        self.campaign.ampoule = False
+        self.boost = 4
+        self.notify("질주 · 4초간 이동 속도 증가")
 
     def update_guards(self, dt):
         guard = self.hearing_guard
@@ -143,19 +144,12 @@ class CampaignRoom(Game):
         return {}
 
     def draw_modal(self):
-        if self.bag_open and not self.journal_open:
-            self.ui.bag(self.selected_slot, self.campaign.ampoule)
-            return True
         return False
 
     def draw_noise(self):
         if self.sound_at and self.noise_time > 0:
             x, y = self.sound_at
             self.ui.noise_ripple(x, y, self.noise_time, duration=3)
-
-    def draw_equipment(self):
-        self.ui.equipment(self.selected_slot, self.flashlight_on, self.campaign.ampoule,
-                          self.boost, self.reporter.quiet, show_utility=True)
 
     def floor_effect(self):
         if self.campaign.alarm:
